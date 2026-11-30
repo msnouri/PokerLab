@@ -45,8 +45,9 @@ weights are redistributed here.
 The solver name is `iro_prm_plus`; the CLI lets you select it with
 `--algorithms iro_prm_plus`. It is an **offline experimental option**, not a new
 GUI strategy ID. The six shipped research policies, their frozen model and
-S55 default are unchanged. Latest means the last profile actually played;
-normalizing post-update regrets would be a different output.
+S55 default are unchanged. IRO latest means the last profile actually played;
+normalizing its post-update regrets would be a different output. The CFR+
+and PDCFR+ latest baselines use their native post-update policies.
 
 ## Run and inspect
 

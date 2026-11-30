@@ -29,7 +29,7 @@ Same deal units for both policies; positive favors the latest policy.
 
 ## Equal-time training in the reduced game
 
-Sequential CPU training, same budget per method/depth; finishing one iteration may overrun it. Initialization, exact best-response diagnostics and evaluation are excluded. NashConv is exact only in this one-street, independent-uniform private-bucket game. Memory counts persistent NumPy state arrays, including the diagnostic average, not process RSS. Latest is the last actually played profile, not a freshly predicted strategy after stopping.
+Sequential CPU training, same budget per method/depth; finishing one iteration may overrun it. Initialization, exact best-response diagnostics and evaluation are excluded. NashConv is exact only in this one-street, independent-uniform private-bucket game. Memory counts persistent NumPy state arrays, including the diagnostic average, not process RSS. Latest uses each solver's final stored policy; for IRO this is the last played profile, not normalized post-update regrets. CFR+/PDCFR+ use their native post-update policies.
 
 | Method | SPR | Iterations | Seconds | Average NashConv | Latest NashConv | State KiB |
 |---|---:|---:|---:|---:|---:|---:|
