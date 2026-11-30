@@ -22,12 +22,16 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: requirements-gui.txt
+          cache-dependency-path: |
+            requirements-gui.txt
+            poker_lab/requirements.txt
       - name: Linux native libraries and test display
         run: |
           sudo apt-get update
           sudo apt-get install -y tesseract-ocr tesseract-ocr-eng libtesseract-dev libleptonica-dev xvfb xauth openbox libegl1 libgl1 libpulse0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-xinerama0 libxcb-render-util0 libxcb-xinput0 libxcb-shape0 libxcb-xfixes0 libxcb-randr0 libxcb-sync1 libx11-xcb1 libxkbcommon-x11-0
       - run: python -m pip install -r requirements-gui.txt
+      - name: Scientific dependencies for offline research tests
+        run: python -m pip install -r poker_lab/requirements.txt
       - name: Verify the X11 plugin's shared libraries
         run: |
           python - <<'PY'
