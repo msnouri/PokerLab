@@ -92,10 +92,13 @@ latency benchmarks. [Recording scripts and provenance](docs/VERIFICATION.md#read
   Intel, with zero wrong accepted values. Changed-frame recognition p95:
   **1.36 s / 3.54 s**. These 24-frame calibrated fixtures exclude capture,
   display and startup; live end-to-end performance still needs device testing.
-- **Research you can rerun:** 18 papers and **385,000 hands** across the initial
+- **Research you can rerun:** 19 papers and **385,000 hands** across the initial
   and revised paper-policy experiments, with raw outcomes, paired confidence
   intervals and frozen-model hashes. [Research PDF](research/poker_research_report.pdf)
   · [LaTeX](research/poker_research_report.tex) · [Reading list](research/READING_LIST.md).
+- **New offline solver experiment:** [IRO-PRM+](research/IRO_PRM_PLUS.md),
+  comparing latest and averaged policies against CFR+, PDCFR+ and heuristic
+  S55 under equal training-time budgets. [Separate results and raw hands](poker_lab/research_results/iro_prm_2026_11/README.md).
 - **Original study and external comparison:** book-inspired policies, validation,
   tournaments and adapted open-source opponents. [Original PDF](report/poker_agent_report.pdf)
   · [LaTeX](report/poker_agent_report.tex).

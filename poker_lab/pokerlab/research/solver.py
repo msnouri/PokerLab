@@ -9,6 +9,8 @@ from dataclasses import dataclass,field
 import numpy as np
 
 ALGORITHMS=('cfr','mccfr','cfr_plus','dcfr','pcfr_plus','pdcfr_plus')
+# The six shipped GUI artifacts retain their historical registry and hashes.
+OFFLINE_ALGORITHMS=ALGORITHMS+('iro_prm_plus',)
 
 
 @dataclass
@@ -73,13 +75,17 @@ def normalize(positive):
 
 class Solver:
     def __init__(self,game,algorithm='cfr_plus',seed=0):
-        if algorithm not in ALGORITHMS:raise ValueError(algorithm)
+        if algorithm not in OFFLINE_ALGORITHMS:raise ValueError(algorithm)
         self.game=game;self.algorithm=algorithm;self.iteration=0;self.rng=np.random.default_rng(seed)
         b=game.buckets
         self.regret={id(n):np.zeros((b,len(n.actions))) for n in game.nodes}
         self.average={k:np.zeros_like(v) for k,v in self.regret.items()}
         self.policy={k:normalize(np.maximum(v,0)) for k,v in self.regret.items()}
         self.by_id={id(n):n for n in game.nodes}
+        self.iro={}
+        if algorithm=='iro_prm_plus':
+            from .iro_prm import IRORegretMatcher
+            self.iro={k:IRORegretMatcher(v) for k,v in self.regret.items()}
 
     def update(self,k,delta,reach):
         t=self.iteration;a=self.algorithm;r=self.regret[k]
@@ -101,30 +107,57 @@ class Solver:
 
     def step(self):
         self.iteration+=1
+        if self.algorithm=='iro_prm_plus':
+            self._iro_step()
+            return
         if self.algorithm=='mccfr':
             for player in (0,1):
                 pair=self.rng.choice(self.game.buckets**2,p=self.game.chance.ravel())
                 cards=(pair//self.game.buckets,pair%self.game.buckets)
                 self._sample(self.game.root,player,cards)
             return
-        b=self.game.buckets
         for player in (0,1):
-            updates={}
-            def walk(n,r0,r1):
-                if n.payoff is not None:return n.payoff
-                k=id(n);s=self.policy[k];p=n.player
-                values=[]
-                for j,child in enumerate(n.children):
-                    values.append(walk(child,r0*s[:,j] if p==0 else r0,r1*s[:,j] if p==1 else r1))
-                values=np.asarray(values)
-                out=np.sum(values*(s.T[:,:,None] if p==0 else s.T[:,None,:]),axis=0)
-                if p==player:
-                    if p==0:cf=np.sum(values*(self.game.chance*r1[None,:])[None,:,:],axis=2).T
-                    else:cf=-np.sum(values*(self.game.chance*r0[:,None])[None,:,:],axis=1).T
-                    updates[k]=(cf-np.sum(cf*s,axis=1,keepdims=True),r0 if p==0 else r1)
-                return out
-            walk(self.game.root,np.ones(b),np.ones(b))
-            for k,(delta,reach) in updates.items():self.update(k,delta,reach)
+            for k,(cf,reach) in self._counterfactual_values(player).items():
+                delta=cf-np.sum(cf*self.policy[k],axis=1,keepdims=True)
+                self.update(k,delta,reach)
+
+    def _counterfactual_values(self,player):
+        updates={};b=self.game.buckets
+        def walk(n,r0,r1):
+            if n.payoff is not None:return n.payoff
+            k=id(n);s=self.policy[k];p=n.player
+            values=[]
+            for j,child in enumerate(n.children):
+                values.append(walk(child,r0*s[:,j] if p==0 else r0,r1*s[:,j] if p==1 else r1))
+            values=np.asarray(values)
+            out=np.sum(values*(s.T[:,:,None] if p==0 else s.T[:,None,:]),axis=0)
+            if p==player:
+                if p==0:cf=np.sum(values*(self.game.chance*r1[None,:])[None,:,:],axis=2).T
+                else:cf=-np.sum(values*(self.game.chance*r0[:,None])[None,:,:],axis=1).T
+                updates[k]=(cf,r0 if p==0 else r1)
+            return out
+        walk(self.game.root,np.ones(b),np.ones(b))
+        return updates
+
+    def _iro_step(self):
+        # Algorithm 2: row plays; column observes its standing play and then
+        # plays; row observes. Each information set sees one utility per round.
+        for k,learner in self.iro.items():
+            if self.by_id[k].player==0:self.policy[k]=learner.play()
+        for k,(cf,_) in self._counterfactual_values(1).items():self.iro[k].observe(cf)
+        for k,learner in self.iro.items():
+            if self.by_id[k].player==1:self.policy[k]=learner.play()
+        for k,(cf,_) in self._counterfactual_values(0).items():self.iro[k].observe(cf)
+        # Uniform, own-reach-weighted average of the actually played profiles.
+        # This cheap reach walk requests no further counterfactual utilities.
+        def accumulate(n,r0,r1):
+            if n.payoff is not None:return
+            k=id(n);s=self.policy[k];p=n.player
+            self.average[k]+=(r0 if p==0 else r1)[:,None]*s
+            for j,child in enumerate(n.children):
+                accumulate(child,r0*s[:,j] if p==0 else r0,r1*s[:,j] if p==1 else r1)
+        b=self.game.buckets
+        accumulate(self.game.root,np.ones(b),np.ones(b))
 
     def _sample(self,n,traverser,cards):
         if n.payoff is not None:return float(n.payoff[cards])* (1 if traverser==0 else -1)

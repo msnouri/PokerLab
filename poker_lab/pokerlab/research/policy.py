@@ -16,10 +16,10 @@ def blueprints():
     return data
 
 class PaperPolicy:
-    def __init__(self,algorithm):
+    def __init__(self,algorithm,*,data=None):
         from ..agent import Agent
         from ..strategies import all_strategies
-        self.algorithm=algorithm;self.data=blueprints();self.details={}
+        self.algorithm=algorithm;self.data=blueprints() if data is None else data;self.details={}
         if algorithm not in self.data['algorithms']:raise ValueError('Unknown paper algorithm')
         self.fallback=Agent(next(s for s in all_strategies() if s.id=='S55'))
         self.contexts=[]

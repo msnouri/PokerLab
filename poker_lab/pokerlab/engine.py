@@ -14,7 +14,7 @@ AUTOMATIONS=tuple(a for a in Automation if a!=Automation.HOLE_DEALING)
 PK_CARDS={text:next(Card.parse(text)) for text in CARD_TEXT}
 
 
-def play_hand(strategies,stacks,bb,seed,stats=None,tournament=False,trace=False):
+def play_hand(strategies,stacks,bb,seed,stats=None,tournament=False,trace=False,*,blueprint_data=None):
     """Seats 0/1 are SB/BB for 3+; in heads-up seat 1 is button/SB.
 
     PokerKit reverses heads-up raw blinds per its documented convention.
@@ -26,7 +26,7 @@ def play_hand(strategies,stacks,bb,seed,stats=None,tournament=False,trace=False)
     order=list(CARD_TEXT);random.Random(seed).shuffle(order)
     state.deck_cards=deque(PK_CARDS[c] for c in order)
     for i in range(n): state.deal_hole(2,i)
-    agents=[Agent(s) for s in strategies]
+    agents=[Agent(s,blueprint_data=blueprint_data) for s in strategies]
     decision_rng=[random.Random(seed*104729+i*15485863+271) for i in range(n)]
     stats=stats if stats is not None else [[3.,10.,2.,8.] for _ in range(n)]
     raiser=None;street=-1;raises=0;checked=set();voluntary=set()

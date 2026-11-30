@@ -27,6 +27,8 @@ jobs:
         run: node --test .github/tests/*.test.cjs
       - name: Original engine legality, evaluation and tournament tests
         run: PYTHONPATH=poker_lab python -m unittest discover -s poker_lab/tests -v
+      - name: Research solvers, IRO-PRM+ equations and retained experiment
+        run: PYTHONPATH=poker_lab python -m unittest discover -s poker_lab/tests_research -v
       - name: Audit raw hands, confidence intervals, model hashes and README media
         run: python scripts/verify_repository.py --output repository-verification.json
       - uses: actions/upload-artifact@v7

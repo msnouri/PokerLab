@@ -179,7 +179,7 @@ def main():
         bibliography.append('\\bibitem{'+paper['id']+'} '+tex(authors)+'. \\emph{'+tex(paper['title'])+'}. '+str(paper['year'])+'. \\url{'+paper['primary_url']+'}.')
         bibtex.append('@misc{'+paper['id']+',\n  title={'+paper['title']+'},\n  author={'+authors+'},\n  year={'+str(paper['year'])+'},\n  url={'+paper['primary_url']+'}\n}\n')
         count = paper['citation_count'] if paper['citation_count'] is not None else 'Unavailable'
-        catalog.append(f"| [{paper['title']}]({paper['primary_url']}) | {paper['year']} | {count} | {paper['option'] or 'Reading only'} |")
+        catalog.append(f"| [{paper['title']}]({paper['primary_url']}) | {paper['year']} | {count} | {paper['option'] or paper.get('offline_option') or 'Reading only'} |")
     bibliography.append('\\end{thebibliography}')
     (HERE/'references.tex').write_text('\n\n'.join(bibliography)+'\n')
     (HERE/'papers.bib').write_text('\n'.join(bibtex))
@@ -187,6 +187,7 @@ def main():
         'Start with CFR → CFR+ → discounted/predictive CFR. These teach the trainable algorithms implemented here. Read DeepStack and Libratus for heads-up search and range handling; read Pluribus for six-player play. Read Deep CFR/ReBeL/Student of Games for larger learned value and search systems.', '',
         'For recent developments, PDCFR+ (IJCAI 2024) is already available as R06 in the reduced game. DDCFR (ICLR 2024), SpinGPT (2025 preprint), Deep (Predictive) DCFR (AAAI 2026) and Parallel CFR (2026 preprint) are research leads, not reproduced agents. SpinGPT also has a 2026 indexed proceedings record; the catalog uses its 2025 preprint date.', '',
         'OpenAlex can split proceedings, repositories and preprints. Counts here use one verified record per paper and are not a complete citation audit. CFR and MCCFR matched institutional records; their counts may especially understate total impact. DDCFR is unavailable because a fuzzy match returned an unrelated paper and was rejected. The Libratus issue year is 2018 although its online record is 2017.', '',
+        'Added November 30, 2026: [IRO-PRM+](IRO_PRM_PLUS.md), a preprint with an independently implemented offline candidate. Its equal-time latest/average experiment is separate from the historical R01–R06 report. Citation counts for the older papers retain their original snapshot date.', '',
         'The implementation notes and evaluation are in [README.md](README.md).']
     (HERE/'READING_LIST.md').write_text('\n'.join(catalog)+'\n')
     print('Audited 192,500 raw hands and rebuilt research tables, figures and bibliography.')

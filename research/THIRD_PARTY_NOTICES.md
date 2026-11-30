@@ -1,5 +1,14 @@
 # Algorithm references and licensing
 
+`poker_lab/pokerlab/research/iro_prm.py` independently implements equations
+(1)–(3) and the alternating schedule in Algorithm 2 of Li and Huang,
+*Linear Last-Iterate Convergence of Single-Call Scale-Invariant Regret Matching*
+([arXiv:2611.36410v1](https://arxiv.org/abs/2611.36410v1), November 26, 2026).
+No author implementation or checkpoints for this single-call variant were
+verified or copied. The related NormCert repository implements the earlier
+two-evaluation IREG-PRM+ method, not this single-call method. Our experimental
+policies and raw hands are generated locally. See [implementation and scope](IRO_PRM_PLUS.md).
+
 The vectorized game-tree traversal in `poker_lab/pokerlab/research/solver.py`
 was independently written for this project. Regret discounting, predictive
 updates and averaging schedules were checked against the papers and the

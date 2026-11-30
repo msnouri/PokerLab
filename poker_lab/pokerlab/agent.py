@@ -111,14 +111,14 @@ def board_wetness(board):
 
 
 class Agent:
-    def __init__(self,strategy:Strategy):
+    def __init__(self,strategy:Strategy,*,blueprint_data=None):
         self.strategy=strategy
         preflop_table() # Asset loading belongs to initialization, not decisions.
         self.last_details={'policy_path':'heuristic'}
         self.research_policy=None
         if strategy.research:
             from .research.policy import PaperPolicy
-            self.research_policy=PaperPolicy(strategy.research)
+            self.research_policy=PaperPolicy(strategy.research,data=blueprint_data)
         elif strategy.policy:
             from .library import build
             self.research_policy=build(strategy.policy)

@@ -1,10 +1,23 @@
 # Research strategies and evaluation
 
-**Six working research options, 18 papers, and an unfavorable playing result.**
+**Six GUI research options, 19 papers, and an offline IRO-PRM+ experiment.**
 The algorithms converge in small imperfect-information games, but their current
 Hold'em proxies do not beat S55. S55 remains the default. This is an evaluation
 of our implementations and abstraction, not a reproduction of the champion
 systems in the papers.
+
+New November 30: [IRO-PRM+ latest versus averaged strategies](IRO_PRM_PLUS.md),
+independently implemented from the new preprint. The [separate equal-time
+experiment](../poker_lab/research_results/iro_prm_2026_11/README.md) compares
+CFR+, PDCFR+ and IRO-PRM+ against heuristic S55 with retained raw hands. It is
+an offline candidate; the six shipped GUI models and historical results below
+remain unchanged.
+
+The new experiment ran **30,000 local simulated hands**. IRO's latest policy
+scored -17.99 bb/100 against S55 (marginal 95% CI [-32.04, -3.93]; Holm p=0.097
+across nine planned comparisons). Its paired latest-minus-average difference
+was +6.19 bb/100 with CI [-2.31, +14.69]. This run establishes no improvement
+over S55 or reliable latest-versus-average advantage.
 
 - [Report PDF](poker_research_report.pdf) · [LaTeX](poker_research_report.tex)
 - [Linked reading list and citation counts](READING_LIST.md)
@@ -112,12 +125,14 @@ contains the actual model and raw-data SHA256 hashes. `convergence.json` records
 the Python/platform/dependency versions. Report rebuilding independently audits
 all final raw hand rows and recalculates the recorded confidence intervals.
 
-The 13 research tests include Kuhn's known value (-1/18), exact best response
+The original 13 research tests include Kuhn's known value (-1/18), exact best response
 versus independently enumerated private policies, update equations, sampled
 reproducibility, legal sizes, public histories, explicit fallback and real
 Hold'em conservation. Four additional desktop tests cover heads-up practice,
 the selector, public-position validation and the Studio entry point. Mac CI
 runs the research suite alongside the existing ARM/Intel vision and GUI checks.
+Ten additional offline IRO tests cover its equations, scale invariance,
+equilibria, explicit artifact injection and retained deal-level results.
 
 The JSON bot accepts the new IDs too:
 

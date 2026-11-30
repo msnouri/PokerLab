@@ -438,6 +438,43 @@
         "Junliang Xing",
         "Jian Cheng"
       ]
+    },
+    {
+      "id": "iro_prm_plus",
+      "title": "Linear Last-Iterate Convergence of Single-Call Scale-Invariant Regret Matching",
+      "year": 2026,
+      "primary_url": "https://arxiv.org/abs/2611.36410v1",
+      "authors": [
+        "Boning Li",
+        "Longbo Huang"
+      ],
+      "idea": "Single-call scale-invariant predictive regret matching plus; conditional last-iterate linear rates in two-player zero-sum matrix games.",
+      "option": null,
+      "offline_option": "IRO-PRM+ offline experiment",
+      "implementation": "Independent offline learner and one-street HU proxy experiment; no new GUI ID; full paper suite not reproduced.",
+      "citation_count": null,
+      "publication_status": "preprint; no peer-reviewed venue verified",
+      "first_submitted": "2026-11-26",
+      "verified_at": "2026-11-30",
+      "players": "two-player zero-sum matrix theory; heads-up Kuhn/Leduc experiments; no multiplayer evaluation",
+      "betting": "fixed-bet toy poker in paper; no full-NLHE evidence",
+      "author_reported_evidence": {
+        "random_matrix_games": 240,
+        "rank_unique_mixed_cases_certified": 163,
+        "kuhn_first_nashconv_below_1e_8_iterations": 114,
+        "leduc_alternating_stays_below_1e_8_after_iterations": 52978
+      },
+      "limitations": [
+        "Local-rate conditions concern matrix games, not full poker.",
+        "Early Leduc oscillations; extensive-form analysis remains open.",
+        "Do not compare final RM+ iterates to averaged CFR+ without labeling the distinction."
+      ],
+      "author_code_url": null,
+      "author_code_note": "Paper mentions released code, but official single-call implementation URL was not verified. NormCert concerns the earlier two-evaluation IREG-PRM+ method.",
+      "nlhe_checkpoint_url": null,
+      "local_experiment": "poker_lab/research_results/iro_prm_2026_11",
+      "experiment_proposal": "Equal-time IRO-PRM+, CFR+ and PDCFR+ training; latest/averaged snapshots; exact reduced-game NashConv; held-out duplicate-deal S55 matches with deal-level intervals."
     }
-  ]
+  ],
+  "catalog_updated_at_utc": "2026-11-30"
 }
