@@ -1,7 +1,10 @@
 """Bot policy with a deliberately narrow, public-information-only interface.
 
-Equity estimates sample uniformly random unknown hands. Public betting pressure
-is handled by a heuristic penalty, NOT by a solved posterior range model.
+By default equity estimates sample uniformly random unknown hands, and public
+betting pressure is handled by a heuristic penalty. Strategies with
+`ranges=True` instead use equity against opponent ranges estimated from the
+public action history (pokerlab/ranges.py), which is a fitted model, not a
+solved equilibrium.
 """
 from dataclasses import dataclass
 from functools import lru_cache
@@ -51,6 +54,16 @@ class Observation:
     tournament: bool = False
     remaining: int = 8
     heads_up_in_position: bool | None = None
+    # Optional public context. Older callers may omit all four.
+    # history: this hand's actions so far, one tuple per action in the order
+    #   (seat, street, action, amount, to_call, pot, raises, stack, active);
+    #   see pokerlab/ranges.py for the meaning of each field.
+    # stacks / bets: every seat's chips behind and chips in front this street.
+    # payouts: prize shares for the places still to be paid; empty in cash games.
+    history: tuple = ()
+    stacks: tuple = ()
+    bets: tuple = ()
+    payouts: tuple = ()
 
 
 def stable_seed(hole,board,opponents):
@@ -147,6 +160,11 @@ class Agent:
         odds=o.to_call/(pot+o.to_call) if o.to_call else 0.
         eq=equity(tuple(sorted(o.hole)),o.board,o.active-1)
         pressure=min(.18,.035*o.street_raises+.06*o.to_call/max(pot,1))
+        if s.ranges and o.history:
+            # The fitted range model already accounts for what the betting
+            # says about the opponents, so the heuristic penalty is dropped.
+            from .ranges import hero_equity
+            eq=hero_equity(o);pressure=0.
         margin=s.call_margin+pressure
         value=s.value_equity
         bluff=s.bluff

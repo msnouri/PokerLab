@@ -7,14 +7,15 @@
 | T03 | Minimum defence frequency | Chen & Ankenman 2006, ch. 11; Janda, *Applications of No-Limit Hold'em* (Two Plus Two, 2013) | Continue with pot / (pot + bet) of the range. |
 | T03 | Geometric bet sizing | Chen & Ankenman 2006, ch. 14 | Equal pot fractions per street that end all-in on the river. |
 | T03 | Bluff share of a betting range | Same | A river bet of b into p supports b / (p + 2b) bluffs. |
+| T05 | Re-weighting an opponent's possible hands by the actions they took | Billings, Papp, Schaeffer & Szafron, "Opponent modeling in poker", AAAI 1998; Southey et al., "Bayes' bluff: opponent modelling in poker", UAI 2005 | The update rule. Each combo's weight is multiplied by the probability of each observed action given that combo. The action probabilities are fitted here to simulated play of this repository's policies (`range_fit.py`), not taken from either paper. |
+| T06 | Independent chip model | Harville, "Assigning probabilities to the outcomes of multi-entry competitions", *JASA* 68 (1973); Malmuth, *Gambling Theory and Other Topics* (1987) | Finishing probabilities from stack shares, and prize equity from those. The jam and call rules that use it are this repository's. |
+| T07 | Successive halving | Karnin, Koren & Somekh, "Almost optimal exploration in multi-armed bandits", ICML 2013; Jamieson & Talwalkar, "Non-stochastic best arm identification and hyperparameter optimization", AISTATS 2016 | Spend few deals on many candidates, then more deals on fewer. The mutation step, the paired scoring and the held-out check are this repository's. |
 
 Further reading that is not implemented yet (see [ROADMAP.md](ROADMAP.md)):
 
 - Brown & Sandholm, "Superhuman AI for multiplayer poker", *Science* 365 (2019):
   blueprint plus depth-limited search in six-player games. Already in
   [`research/READING_LIST.md`](../research/READING_LIST.md).
-- Malmuth–Harville independent chip model for tournament payouts (Malmuth,
-  *Gambling Theory and Other Topics*, 1987).
 - Sklansky–Chubukov rankings for open-jamming against a caller who sees your hand.
 
 These are textbook results applied as heuristics. None of them makes a policy

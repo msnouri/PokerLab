@@ -23,7 +23,7 @@ class RegistryTests(unittest.TestCase):
     def test_library_extends_selection_without_touching_the_original_eighty(self):
         self.assertEqual(len(all_strategies()), 80)
         ids = [s.id for s in library_strategies()]
-        self.assertEqual(ids, ['T01', 'T02', 'T03', 'T04'])
+        self.assertEqual(ids, ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07'])
         self.assertEqual(len({s.id for s in selectable_strategies()}), len(selectable_strategies()))
         for entry in entries():
             self.assertTrue(entry.source and entry.scope and entry.label)
@@ -121,7 +121,7 @@ class EngineTests(unittest.TestCase):
     def test_library_policies_play_only_legal_actions_at_every_depth(self):
         registry = {s.id: s for s in selectable_strategies()}
         used = set()
-        for sid in ('T01', 'T02', 'T03', 'T04'):
+        for sid in ('T01', 'T02', 'T03', 'T04', 'T05', 'T07'):
             for players, depth in ((2, 8), (2, 15), (2, 100), (6, 12), (6, 100)):
                 for seed in range(40):
                     table_ = [registry['S55']] * players
@@ -135,6 +135,7 @@ class EngineTests(unittest.TestCase):
             self.assertIn(expected, paths)
         self.assertIn(('T04', 'nash_jam'), used)
         self.assertIn(('T04', 'rfi_chart'), used)
+        self.assertIn(('T07', 'range_equity'), used)
 
 
 if __name__ == '__main__':

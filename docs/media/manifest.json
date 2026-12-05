@@ -15,15 +15,21 @@
     },
     {
       "path": "docs/media/agent-lab.gif",
-      "sha256": "c1f9a98be6b6e93ec9bc568e3156ae9b898cc9fac95b8960220ceafea4839e7e",
-      "bytes": 1743517,
-      "duration_ms": 23750,
+      "sha256": "5a2404caca99aee62901835c4e8aace3ded1d38161da9d3223af9ebebdfd5777",
+      "bytes": 2112582,
+      "duration_ms": 31750,
       "size": [
         1140,
         786
       ],
       "recorded_by": "scripts/record_agent_lab_demo.py",
-      "platform": "Linux-6.18.44-fc-v445-x86_64-with-glibc2.39"
+      "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+      "seeds": {
+        "table": 120,
+        "showdown": 23,
+        "sit_and_go": 101,
+        "review": 31
+      }
     }
   ],
   "observations": [
@@ -142,6 +148,78 @@
           }
         ]
       }
+    }
+  ],
+  "stills": [
+    {
+      "path": "docs/media/agent-lab.png",
+      "sha256": "b690cb9ec55359aa0026655a39361de0ed456a88e854297a92433b499b9692f3",
+      "bytes": 260867,
+      "size": [
+        1480,
+        940
+      ],
+      "recorded_by": "scripts/record_agent_lab_demo.py"
+    },
+    {
+      "path": "docs/media/agent-lab-range.png",
+      "sha256": "205d592b3ccf84d7f4a78411494e74ee3a6b1a18e241ffe0b2ab14ea85ee3e93",
+      "bytes": 292905,
+      "size": [
+        1480,
+        940
+      ],
+      "recorded_by": "scripts/record_agent_lab_demo.py"
+    },
+    {
+      "path": "docs/media/agent-lab-opponents.png",
+      "sha256": "897eea30953dc269cf37fadece95205644aa06c3df51e6d559a370c60b07548f",
+      "bytes": 51019,
+      "size": [
+        520,
+        444
+      ],
+      "recorded_by": "scripts/record_agent_lab_demo.py"
+    },
+    {
+      "path": "docs/media/agent-lab-sng.png",
+      "sha256": "4d91c78608b7b65a02ef371b4a77f67938eaa0c99867456190a49b63949e9a43",
+      "bytes": 286238,
+      "size": [
+        1480,
+        940
+      ],
+      "recorded_by": "scripts/record_agent_lab_demo.py"
+    },
+    {
+      "path": "docs/media/agent-lab-review.png",
+      "sha256": "c7d42bcd673af2fb04bcae23611b87b055b8bba04567472673036f0b51ac28be",
+      "bytes": 201842,
+      "size": [
+        1380,
+        900
+      ],
+      "recorded_by": "scripts/record_agent_lab_demo.py"
+    },
+    {
+      "path": "docs/media/agent-lab-editor.png",
+      "sha256": "8a86d3e7ecbc4c447e99f988ea9d33c839103d142ed020f53019ba08a339af67",
+      "bytes": 176083,
+      "size": [
+        1180,
+        800
+      ],
+      "recorded_by": "scripts/record_agent_lab_demo.py"
+    },
+    {
+      "path": "docs/media/agent-lab-shortstack.png",
+      "sha256": "f6f3b25e002c5240f051cb915ac3a84575fd38b6b25fd18d3cdf24c6ede84760",
+      "bytes": 247192,
+      "size": [
+        1480,
+        940
+      ],
+      "recorded_by": "scripts/record_agent_lab_demo.py"
     }
   ]
 }

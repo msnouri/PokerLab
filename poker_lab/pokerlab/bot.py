@@ -1,12 +1,15 @@
 """SDK-neutral JSON-lines bot. This is not Sequoia's undisclosed Agent SDK.
 
 Usage: python -m pokerlab.bot --strategy S55 < observations.jsonl
-Each input line must contain fields of Observation (see agent.py).
+Each input line must contain fields of Observation (see agent.py). Optional
+history, stacks, bets and payouts lists enable range-aware and ICM policies.
+--strategy also accepts custom strategies saved by the editor (U01 to U99).
 """
 import argparse,json,sys
 from pathlib import Path
 from .agent import Agent,Observation
 from .strategies import selectable_strategies
+from .custom import load_custom
 
 
 def main():
@@ -14,7 +17,7 @@ def main():
     a=p.parse_args()
     config=Path(__file__).resolve().parents[1]/'best_strategy.json'
     sid=a.strategy or (json.loads(config.read_text())['strategy'] if config.exists() else 'S78')
-    choices={s.id:s for s in selectable_strategies()}
+    choices={s.id:s for s in selectable_strategies()+load_custom()}
     if sid not in choices:p.error('Unknown strategy '+sid)
     agent=Agent(choices[sid])
     import random
@@ -25,6 +28,9 @@ def main():
         try:
             data=json.loads(line)
             data['hole']=tuple(data['hole']);data['board']=tuple(data['board'])
+            for key in ('stacks','bets','payouts'):
+                if key in data:data[key]=tuple(data[key])
+            if 'history' in data:data['history']=tuple(tuple(r) for r in data['history'])
             o=Observation(**data)
             action,amount=agent.decide(o,rng.random())
             out={'action':('check' if o.to_call==0 else 'call') if action=='call' else action}

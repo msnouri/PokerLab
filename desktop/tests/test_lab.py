@@ -1,11 +1,19 @@
 import os
+import tempfile
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+# Sessions and custom strategies go to a throwaway folder, never the user's own.
+os.environ['POKERLAB_DATA_DIR'] = tempfile.mkdtemp(prefix='pokerlab-test-')
 import unittest
+from collections import Counter
+from dataclasses import replace
 from unittest.mock import patch
 
 from PySide6.QtWidgets import QApplication
-from desktop.labmodel import (LabTable, Coach, STRATEGIES, DEPTHS, RANDOM, PRESETS, RANDOM_POOL, autoplay, bet_presets,
-                              grade, explain)
+from desktop.labmodel import (LabTable, Coach, STRATEGIES, REGISTRY, DEPTHS, RANDOM, PRESETS, RANDOM_POOL, PREVIEWS,
+                              autoplay, bet_presets, draft_matrix, grade, explain, hud_numbers, preview_data,
+                              refresh_custom)
+
+refresh_custom()
 
 
 class LabModelTests(unittest.TestCase):
@@ -154,6 +162,118 @@ class LabModelTests(unittest.TestCase):
         self.assertGreaterEqual(table.session()['hands'], 60)
         self.assertLess(seconds, 20)
 
+    def test_observations_carry_the_public_record(self):
+        for fmt, payouts in (('cash', ()), ('sng', (.65, .35))):
+            table = LabTable(seed=12, fmt=fmt)
+            seen = 0
+            for _ in range(30):
+                if not table.state.status:
+                    table.new_hand()
+                view = table.view()
+                if not view['pending']:
+                    continue
+                o = view['observation']
+                self.assertEqual(len(o['stacks']), view['players'])
+                self.assertEqual(len(o['bets']), view['players'])
+                self.assertEqual(tuple(o['payouts']), payouts)
+                for record in o['history']:
+                    self.assertEqual(len(record), 9)
+                    self.assertIn(record[2], ('fold', 'check', 'call', 'raise', 'allin'))
+                seen += bool(o['history'])
+                table.act('call')
+            self.assertGreater(seen, 5)
+
+    def test_sit_and_go_runs_to_a_finish_with_places(self):
+        table = LabTable(seed=31, fmt='sng', speed='hyper', opponents=['S55', 'T06', 'S18', 'S33', 'S03'])
+        self.assertEqual(table.view()['tournament']['entrants'], 6)
+        total = 6 * table.structure.start
+        autoplay(table, Coach(seed=31), 'S55', 400)
+        self.assertTrue(table.over)
+        self.assertEqual(sum(table.stacks), total)
+        t = table.tournament()
+        place = table.places[0]
+        self.assertEqual(t['hero_place'], place)
+        self.assertEqual(t['hero_prize'], (.65, .35)[place - 1] if place <= 2 else 0.)
+        self.assertTrue(set(table.places.values()) <= set(range(1, 7)))
+        if place == 1:
+            self.assertEqual(len(table.places), 6)
+        for player in table.places:
+            if table.places[player] > 1:
+                self.assertEqual(table.stacks[player], 0)
+        with self.assertRaises(ValueError):
+            table.new_hand()
+
+    def test_hud_counts_follow_the_public_actions(self):
+        table = LabTable(seed=14, opponents=['S03', 'S18', 'S23', 'S33', 'S55'])
+        autoplay(table, Coach(seed=14), 'S55', 40)
+        roster = table.view()['roster']
+        self.assertIsNone(roster[0]['hud'])
+        for row in roster[1:]:
+            h = row['hud']
+            self.assertGreaterEqual(h['hands'], 40)
+            self.assertTrue(0 <= h['pfr'] <= h['vpip'] <= 100)
+        h = hud_numbers(Counter(hands=10, vpip=4, pfr=2, post_aggr=3))
+        self.assertEqual((h['vpip'], h['pfr'], h['three_bet'], h['aggression']), (40, 20, None, 3.))
+
+    def test_showdowns_reveal_every_player_who_did_not_fold(self):
+        table = LabTable(seed=17)
+        showdowns = 0
+        for _ in range(60):
+            if not table.state.status:
+                table.new_hand()
+            while table.view()['pending']:
+                table.act('call')
+            view = table.view()
+            folded = {r[0] for r in table.public if r[2] == 'fold'}
+            live = table.contenders()
+            self.assertEqual(live, [seat not in folded for seat in range(table.n)])
+            if sum(live) >= 2:
+                showdowns += 1
+                self.assertEqual(set(view['shown']), {s for s in range(table.n) if live[s] and s != table.hero})
+        self.assertGreater(showdowns, 5)
+        self.assertTrue(any(table.hud[p]['wtsd'] for p in table.hud))
+
+    def test_opponent_ranges_and_range_equity_appear_once_someone_acts(self):
+        coach = Coach(seed=3)
+        checked = narrowed = 0
+        for seed in range(40):
+            view = LabTable(seed=seed).view()
+            if not view['pending']:
+                continue
+            data = view['observation']
+            folded = {r[0] for r in data['history'] if r[2] == 'fold'}
+            acted = {r[0] for r in data['history']} - folded - {data['seat']}
+            self.assertEqual(explain(data)['range_equity'] is not None, bool(acted))
+            for seat in acted:
+                estimate = coach.opponent_range(data, seat)
+                self.assertEqual((len(estimate['grid']), len(estimate['grid'][0])), (13, 13))
+                self.assertTrue(0 < estimate['width'] <= 1)
+                self.assertTrue(0 <= estimate['equity'] <= 1)
+                self.assertGreaterEqual(estimate['actions'], 1)
+                if any(r[0] == seat and r[2] in ('raise', 'allin') for r in data['history']):
+                    self.assertLess(estimate['width'], .5)
+                    narrowed += 1
+            for seat in folded:
+                self.assertIsNone(coach.opponent_range(data, seat))
+            checked += 1
+        self.assertGreater(checked, 10)
+        self.assertGreater(narrowed, 3)
+
+    def test_editor_previews_come_from_the_engine(self):
+        for name in PREVIEWS:
+            data = preview_data(name)
+            self.assertEqual(data['board'], ())
+            m = draft_matrix(data, REGISTRY['S55'])
+            self.assertAlmostEqual(m['raise'] + m['call'] + m['fold'], 1)
+        three_bet = preview_data('Cutoff facing a button 3-bet')
+        self.assertEqual((three_bet['seat'], three_bet['to_call'], len(three_bet['history'])), (4, 100, 6))
+        defend = preview_data('Big blind against a button open')
+        self.assertEqual((defend['seat'], defend['to_call']), (1, 30))
+        spot = preview_data('Cutoff opens (6-max, 100 bb)')
+        tight = draft_matrix(spot, replace(REGISTRY['S55'], open_fraction=.08))
+        loose = draft_matrix(spot, replace(REGISTRY['S55'], open_fraction=.45))
+        self.assertLess(1 - tight['fold'], 1 - loose['fold'])
+
 
 class LabWindowTests(unittest.TestCase):
     @classmethod
@@ -257,6 +377,109 @@ class LabWindowTests(unittest.TestCase):
         w.players.setCurrentIndex(w.players.findData(2))
         self.assertEqual(w.table.lineup, ('T04',))
         dialog.close()
+
+    def play_until(self, test, limit=300):
+        w = self.window
+        for _ in range(limit):
+            if test():
+                return True
+            if w.view['done']:
+                w.deal.click()
+            elif w.view['pending']:
+                w.follow.click()
+        return test()
+
+    def test_sit_and_go_mode_records_hands_and_the_final_place(self):
+        w = self.window
+        w.format.setCurrentIndex(w.format.findData('sng'))
+        w.speed.setCurrentIndex(w.speed.findData('hyper'))
+        self.assertEqual((w.table.format, w.table.speed), ('sng', 'hyper'))
+        self.assertTrue(w.speed.isVisibleTo(w) and not w.depth.isVisibleTo(w))
+        session = w.session
+        self.assertTrue(self.play_until(lambda: w.table.session()['hands'] >= 3))
+        stored = w.store.hands(session)
+        self.assertGreaterEqual(len(stored), 2)
+        self.assertTrue(all(h['level'] for h in stored))
+        self.assertTrue(w.store.decisions(session))
+        autoplay(w.table, w.coach, 'S55', 400)
+        w.refresh()
+        self.assertTrue(w.table.over)
+        self.assertIn('Tournament over', w.status.text())
+        self.assertTrue(w.deal.text().startswith('New tournament'))
+        record = next(s for s in w.store.sessions() if s['id'] == session)
+        self.assertEqual(record['place'], w.table.places[0])
+        self.assertFalse(w.grab().isNull())
+        w.next_hand()
+        self.assertFalse(w.table.over)
+        self.assertNotEqual(w.session, session)
+
+    def test_clicking_a_player_shows_their_estimated_range(self):
+        w = self.window
+
+        def opponent_acted():
+            o = w.view['observation']
+            return bool(w.view['pending'] and {r[0] for r in o['history'] if r[2] != 'fold'} - {o['seat']})
+        self.assertTrue(self.play_until(opponent_acted))
+        o = w.view['observation']
+        seat = sorted({r[0] for r in o['history'] if r[2] != 'fold'} - {o['seat']})[0]
+        player = w.view['order'].index(seat)
+        w.seat_clicked(player)
+        self.assertEqual((w.focus, w.felt.focus), (player, player))
+        self.assertIn('ESTIMATED RANGE', w.range_tag.text())
+        self.assertIn('Keeps', w.range_note.text())
+        self.assertIsNotNone(w.grid.heat)
+        self.assertFalse(w.grab().isNull())
+        w.seat_clicked(player)
+        self.assertIsNone(w.focus)
+        self.assertIn('YOUR PREFLOP RANGE', w.range_tag.text())
+
+    def test_hud_and_view_menu_toggles(self):
+        w = self.window
+        self.assertTrue(self.play_until(lambda: w.table.session()['hands'] >= 4))
+        self.assertTrue(w.hud_toggle.isChecked())
+        w.hud_toggle.setChecked(False)
+        self.assertFalse(w.felt.show_hud)
+        w.reveal_toggle.setChecked(False)
+        self.assertFalse(w.felt.reveal)
+        w.hud_toggle.setChecked(True)
+        self.assertTrue(w.felt.show_hud)
+        self.assertFalse(w.grab().isNull())
+
+    def test_strategy_editor_opens_tests_and_saves(self):
+        from desktop.editor import StrategyEditor, editable_start
+        from pokerlab.custom import delete_custom
+        from pokerlab.library.tuned import TUNED
+        self.assertEqual(editable_start('S18'), ('S18', {}))
+        self.assertEqual(editable_start('T05'), ('S55', {'ranges': True}))
+        self.assertEqual(editable_start('T07')[0], 'S55')
+        self.assertEqual(editable_start('R03'), ('S55', {}))
+        w = self.window
+        dialog = StrategyEditor(w, 'T07', opponents=list(w.table.lineup), players=6)
+        self.assertTrue(dialog.switches['ranges'].isChecked())
+        self.assertAlmostEqual(dialog.from_slider('bet_pot'), TUNED['bet_pot'], places=2)
+        self.assertAlmostEqual(dialog.from_slider('value_equity'), TUNED['value_equity'], places=2)
+        dialog.update_preview()
+        wide = 1 - dialog.grid.matrix['fold']
+        dialog.sliders['open_fraction'].setValue(0)
+        dialog.update_preview()
+        self.assertLess(1 - dialog.grid.matrix['fold'], wide)
+        dialog.quick_test(deals=2)
+        self.assertTrue(dialog.worker.wait(120_000))
+        for _ in range(20):
+            self.app.processEvents()
+        self.assertIn('bb/100', dialog.test_note.text())
+        self.assertTrue(dialog.test_button.isEnabled())
+        dialog.name.setText('Tight test')
+        dialog.save(new=True)
+        try:
+            self.assertEqual(dialog.saved.id, 'U01')
+            self.assertEqual(dialog.saved.label, 'Tight test')
+            self.assertTrue(dialog.saved.ranges)
+            self.assertIn('U01', refresh_custom())
+        finally:
+            delete_custom('U01')
+            refresh_custom()
+        self.assertNotIn('U01', REGISTRY)
 
     def test_illegal_clicks_are_ignored(self):
         w = self.window

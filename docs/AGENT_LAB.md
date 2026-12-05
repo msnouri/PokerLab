@@ -9,12 +9,12 @@ python -m desktop --lab --seed 120 # same deals and same random opponents every 
 
 The lab opens on a hand that is already waiting for you. Everything on screen
 is computed locally from the practice engine (PokerKit) and the selected
-policy; it does not read the screen or talk to another program.
+policy. It does not read the screen or talk to another program.
 
 **Screen recording ↗** opens the separate [window-capture and recording
-view](MAC_SCREEN_RECORDING.md). It can preview an authorized browser/game
-window and save a local MP4; the practice coach continues to use its own
-engine state rather than the captured window.
+view](MAC_SCREEN_RECORDING.md). It can preview an authorized browser or game
+window and save a local MP4. The practice coach keeps using its own engine
+state, not the captured window.
 
 For Linux installation, X11 capture and Wayland sharing, see the
 [Linux guide](LINUX.md). Use `bash launch-linux.sh --lab` after setup.
@@ -24,35 +24,123 @@ For Linux installation, X11 capture and Wayland sharing, see the
 | Area | What it shows |
 |---|---|
 | Table | Named players with position badges, their policy id (or `???`), stacks and bets in big blinds, last action per seat, the board, and opponents' cards only after a showdown they reached |
-| Coach | The selected policy's action, its action mix when it reports one, equity against random hands next to the equity the price requires, and the facts behind the spot |
+| Reads | A line under each opponent with VPIP/PFR, aggression and hands seen. Hover for 3-bet, fold to a 3-bet, continuation bet, fold to a flop bet, went to showdown and won at showdown. Counted only from the hands you have played at this table |
+| Coach | The selected policy's action, its action mix when it reports one, equity against the opponents' likely ranges and against random hands next to the equity the price requires, and the facts behind the spot |
 | Same spot, other policies | What up to five pinned policies do with the same cards and the same random variate |
-| Preflop range | A 13 × 13 matrix built by asking the policy about all 169 starting hands in your current spot; split cells are mixed actions, your hand is outlined |
-| Session | Hands, net big blinds, bb/100, how often your action matched the coach, and a running-result line |
+| Preflop range | A 13 × 13 matrix built by asking the policy about all 169 starting hands in your current spot. Split cells are mixed actions and your hand is outlined |
+| Session | Hands, net big blinds, bb/100, how often your action matched the coach, and a running-result line. In a sit and go it shows your stack and your share of the prize pool instead |
+
+## Opponent ranges
+
+![An opponent's estimated range as a heat map](media/agent-lab-range.png)
+
+Click any player and the range panel shows the hands their betting so far
+points to. Brighter cells are likelier. Below the grid are the share of hands
+they still hold, how many of their actions were read, and your equity against
+that range. Click them again, or press `Esc`, to go back to your own range.
+
+The estimate comes from `poker_lab/pokerlab/ranges.py`. Every combo starts
+equally likely and is re-weighted by how likely each of the player's actions
+was with that combo in that spot. The action probabilities were fitted to
+970,066 decisions of this repository's policies, so the estimate describes how
+those bots play. On held-out hands it cut the error of the equity estimate
+when facing a bet from 0.23 to 0.14 ([validation](../poker_lab/range_results/README.md)).
+Against people it is a starting point, not a read.
+
+The coach card uses the same estimate. Once someone still in the hand has
+acted, it shows "vs ranges" next to "vs random", and T05, T06 and T07 make
+their decisions from the range number.
 
 ## Opponents
 
 ![Opponents dialog: a policy or Random for each seat](media/agent-lab-opponents.png)
 
 **Opponents…** in the top bar chooses who you play against. Each seat takes any
-of the 90 policies or **Random**, which draws one of the 84 heuristic and
-library policies when the table opens. Presets fill all seats at once (mixed,
-all random, tight, loose-aggressive, callers, five copies of S55). Untick
-"Show each opponent's policy" and the table shows `???` instead of the policy
-id, so you have to read each player from how they play.
+of the 93 policies, a strategy you saved in the editor, or **Random**, which
+draws one of the 87 heuristic and library policies when the table opens.
+Presets fill all seats at once (mixed, all random, tight, loose-aggressive,
+callers, five copies of S55). Untick "Show each opponent's policy" and the
+table shows `???` instead of the policy id, so you have to read each player
+from how they play.
 
-The table runs like a cash game. Opponents have names and keep their seats, the
-button moves one seat each hand, stacks carry over, and anyone who busts rebuys
-to the chosen depth (the log says so). Untick "Stacks carry over" to restart
-every hand at the chosen depth, which is the setting to use for the short-stack
-policies. **My policy** is the one that coaches you; it is independent of the
-opponents.
+In a cash game opponents have names and keep their seats, the button moves one
+seat each hand, stacks carry over, and anyone who busts rebuys to the chosen
+depth (the log says so). Untick "stacks carry over" to restart every hand at
+the chosen depth, which is the setting to use for the short-stack policies.
+**My policy** is the one that coaches you. It is independent of the opponents.
+
+## Sit and go
+
+![A sit and go on the bubble with the ICM price on the equity bar](media/agent-lab-sng.png)
+
+Choose **Sit and go** in the top bar instead of **Cash game**. Everyone starts
+with 1,500 chips (500 in hyper), the blinds rise every 12, 8 or 5 hands
+(regular, turbo, hyper), busted players leave their chair with their finishing
+place, and the top two of six are paid 65 % and 35 %. Heads-up pays the winner
+only. Pills at the top of the felt show the level, the next blinds and the
+players left, and each stack shows its share of the prize pool under the
+independent chip model.
+
+When you face an all-in with one opponent left in the pot, the equity bar gets
+a second marker in blue: the equity a call needs in prize money, next to the
+gold marker for the equity it needs in chips. On the bubble the blue marker
+sits to the right, because busting costs more prize money than doubling up
+wins. T06 plays these spots from that number. The session ends when you bust
+or win, with your place and prize on the felt, and `Space` starts the next
+tournament.
+
+## Review
+
+![Review window: leaks by position and street, tendencies and replayable disagreements](media/agent-lab-review.png)
+
+Every decision you make in Coach or Quiz mode is saved to a local SQLite file
+in the PokerLab data folder (`~/Library/Application Support/PokerLab` on Mac,
+`~/.local/share/pokerlab` on Linux). Nothing leaves the computer. **Review**
+opens them.
+
+- **Tiles:** hands, decisions, agreement, bb/100, estimated cost of the
+  disagreements, and sit and go results.
+- **Leaks by position and street:** how often you matched the grading policy,
+  with the number of decisions. Click a cell to list only those spots.
+- **You versus the policy:** what you did against what it would have done,
+  and a sentence on the pattern (folding where it continues, calling where it
+  raises).
+- **Spots you played differently:** largest estimated cost first. Select one
+  to replay it on a small table, with the policy's reasons, how it mixes in
+  that spot and what other policies do.
+
+**Grade against** re-grades every saved decision with another policy, so you
+can ask how your session looks to T05 instead of S55. The estimated cost is a
+one-street pot-odds figure for fold-or-call disagreements, using equity
+against the estimated range when there was one. It ignores later streets, so
+treat it as a pointer to spots worth a look. **Export CSV** writes the
+decisions with their costs.
+
+## Strategy editor
+
+![Strategy editor with T07's tuned parameters, the preview grid and a quick test](media/agent-lab-editor.png)
+
+**Edit ✎** next to the coach's policy copies it into the editor. Fourteen
+sliders cover the opening range, value and bluff thresholds, bet size,
+continuation bets, check-raises and the jam-or-fold depth, and four switches
+include equity against estimated ranges. The grid redraws for any of seven
+preflop spots as you move a slider.
+
+**Quick test** plays the draft against the current table on 200 paired deals,
+from every seat, and reports the difference from where you started with a 95 %
+interval. **Auto-tune** searches nearby settings by successive halving and
+measures the winner on 300 deals no round used. **Save as new** writes it as
+U01, U02 and so on. Saved strategies show up in the coach selector, the
+opponents dialog and the JSON bot (`--strategy U01`). See
+[Adding a strategy](ADDING_A_STRATEGY.md) for the file format.
 
 ## Modes
 
 - **Coach** shows the policy's move before you act. `↵` plays it.
 - **Quiz** hides the move, the comparison and the preflop range until you act, then
-  grades the decision: same action, same action with a different size, or different.
-- **Watch** lets the policy play your seat, hand after hand.
+  grades the decision as the same action, the same action with a different size, or different.
+- **Watch** lets the policy play your seat, hand after hand. Watched hands are
+  saved but not graded.
 
 ## Keys
 
@@ -61,21 +149,28 @@ opponents.
 | `F` | Fold | `1`–`5` | Size presets |
 | `C` | Check / call | `A` | Set the raise to all-in |
 | `R` | Raise the shown amount | `↵` | Play the coach's move |
-| `Space` | Next hand | `Q` / `W` | Quiz / Watch on and off |
+| `Space` | Next hand (or next tournament) | `Q` / `W` | Quiz / Watch on and off |
+| `Esc` | Back to your own range | | |
 
 ## Table options
 
-Six-max or heads-up, starting at 12, 25, 50, 100 or 200 big blinds. The short
-depths are where T01 (Nash jam-or-fold) is in scope:
+Cash game or sit and go, six-max or heads-up. Cash tables start at 12, 25, 50,
+100 or 200 big blinds. **View ▾** switches the four-colour deck, the reads
+under each player and whether opponents' policies are shown. The short depths
+are where T01 (Nash jam-or-fold) is in scope:
 
 ![Heads-up at 12 bb with the Nash jam range](media/agent-lab-shortstack.png)
 
 ## What the numbers are not
 
-Equity is a Monte Carlo estimate against uniformly random hands. It is not an
-EV estimate and not a range-versus-range calculation. "Balanced range continues
-about N %" is the minimum-defence-frequency formula, shown as context. Session
-results are practice chips against the policies you seated.
+Equity is a Monte Carlo estimate, against random hands or against ranges
+estimated from a model of this repository's bots. It is not an EV estimate.
+"Balanced range continues about N %" is the minimum-defence-frequency formula,
+shown as context. The ICM price assumes the remaining players finish in
+proportion to their stacks (Malmuth–Harville) and ignores skill and blinds.
+Session results are practice chips against the policies you seated.
 
-The lab code is `desktop/lab.py` (window) and `desktop/labmodel.py` (everything
-it displays; no Qt, tested headless in `desktop/tests/test_lab.py`).
+The lab code is `desktop/lab.py` (window), `desktop/labmodel.py` (everything
+it displays, no Qt), `desktop/review.py` with `desktop/sessions.py` (review and
+the session store) and `desktop/editor.py`. They are tested headless in
+`desktop/tests/test_lab.py` and `desktop/tests/test_sessions.py`.

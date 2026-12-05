@@ -1,0 +1,359 @@
+{
+  "strategy": {
+    "id": "S55+",
+    "family": "control",
+    "label": "Equity realization and pot control (tuned)",
+    "source": "Brokos ch.1 pp.36-38; ch.6 p.187",
+    "open_fraction": 0.5,
+    "late_bonus": 0.2137,
+    "value_equity": 0.6458,
+    "call_margin": 0.094,
+    "bet_pot": 1.3,
+    "bluff": 0.0451,
+    "semi_bluff": 0.1959,
+    "cbet": 0.3214,
+    "trap": 0.0,
+    "check_raise": 0.0,
+    "protect": 0.0,
+    "pot_control": 0.85,
+    "polar": false,
+    "push_bb": 0.0,
+    "realization": 0.8438,
+    "premium_only": false,
+    "adapt": false,
+    "risk": 0.03,
+    "ranges": false,
+    "research": "",
+    "policy": ""
+  },
+  "params": {
+    "open_fraction": 0.5,
+    "late_bonus": 0.2137,
+    "value_equity": 0.6458,
+    "call_margin": 0.094,
+    "bet_pot": 1.3,
+    "bluff": 0.0451,
+    "semi_bluff": 0.1959,
+    "cbet": 0.3214,
+    "trap": 0.0,
+    "check_raise": 0.0,
+    "protect": 0.0,
+    "pot_control": 0.85,
+    "realization": 0.8438,
+    "push_bb": 0.0
+  },
+  "base_params": {
+    "open_fraction": 0.28,
+    "late_bonus": 0.14,
+    "value_equity": 0.74,
+    "call_margin": 0.094,
+    "bet_pot": 0.69,
+    "bluff": 0.055,
+    "semi_bluff": 0.2,
+    "cbet": 0.3,
+    "trap": 0.0,
+    "check_raise": 0.0,
+    "protect": 0.0,
+    "pot_control": 0.85,
+    "realization": 0.82,
+    "push_bb": 0.0
+  },
+  "history": [
+    {
+      "round": 1,
+      "deals": 120,
+      "candidates": 16,
+      "scores": [
+        {
+          "id": "c0_10",
+          "deals": 120,
+          "bb_per_100": 32.21,
+          "ci95": 120.81
+        },
+        {
+          "id": "c0_4",
+          "deals": 120,
+          "bb_per_100": 14.67,
+          "ci95": 46.53
+        },
+        {
+          "id": "c0_11",
+          "deals": 120,
+          "bb_per_100": 2.85,
+          "ci95": 58.28
+        },
+        {
+          "id": "c0_7",
+          "deals": 120,
+          "bb_per_100": 2.56,
+          "ci95": 33.07
+        },
+        {
+          "id": "base",
+          "deals": 120,
+          "bb_per_100": 0.0,
+          "ci95": 0.0
+        },
+        {
+          "id": "c0_6",
+          "deals": 120,
+          "bb_per_100": -0.3,
+          "ci95": 51.98
+        },
+        {
+          "id": "c0_3",
+          "deals": 120,
+          "bb_per_100": -8.72,
+          "ci95": 34.77
+        },
+        {
+          "id": "c0_13",
+          "deals": 120,
+          "bb_per_100": -11.66,
+          "ci95": 87.95
+        },
+        {
+          "id": "c0_0",
+          "deals": 120,
+          "bb_per_100": -17.64,
+          "ci95": 58.39
+        },
+        {
+          "id": "c0_8",
+          "deals": 120,
+          "bb_per_100": -18.01,
+          "ci95": 48.32
+        },
+        {
+          "id": "c0_14",
+          "deals": 120,
+          "bb_per_100": -20.8,
+          "ci95": 67.06
+        },
+        {
+          "id": "c0_5",
+          "deals": 120,
+          "bb_per_100": -20.94,
+          "ci95": 84.0
+        },
+        {
+          "id": "c0_9",
+          "deals": 120,
+          "bb_per_100": -47.33,
+          "ci95": 65.1
+        },
+        {
+          "id": "c0_12",
+          "deals": 120,
+          "bb_per_100": -50.45,
+          "ci95": 51.9
+        },
+        {
+          "id": "c0_1",
+          "deals": 120,
+          "bb_per_100": -50.99,
+          "ci95": 68.15
+        },
+        {
+          "id": "c0_2",
+          "deals": 120,
+          "bb_per_100": -78.38,
+          "ci95": 71.28
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "deals": 240,
+      "candidates": 12,
+      "scores": [
+        {
+          "id": "c0_10",
+          "deals": 240,
+          "bb_per_100": 82.03,
+          "ci95": 65.15
+        },
+        {
+          "id": "c1_0",
+          "deals": 240,
+          "bb_per_100": 60.52,
+          "ci95": 69.43
+        },
+        {
+          "id": "c1_4",
+          "deals": 240,
+          "bb_per_100": 59.45,
+          "ci95": 61.7
+        },
+        {
+          "id": "c1_1",
+          "deals": 240,
+          "bb_per_100": 6.69,
+          "ci95": 34.61
+        },
+        {
+          "id": "c0_4",
+          "deals": 240,
+          "bb_per_100": 1.64,
+          "ci95": 4.77
+        },
+        {
+          "id": "c1_5",
+          "deals": 240,
+          "bb_per_100": -2.4,
+          "ci95": 33.34
+        },
+        {
+          "id": "c1_7",
+          "deals": 240,
+          "bb_per_100": -7.87,
+          "ci95": 36.31
+        },
+        {
+          "id": "c0_7",
+          "deals": 240,
+          "bb_per_100": -10.66,
+          "ci95": 27.46
+        },
+        {
+          "id": "c1_6",
+          "deals": 240,
+          "bb_per_100": -15.78,
+          "ci95": 29.08
+        },
+        {
+          "id": "c1_3",
+          "deals": 240,
+          "bb_per_100": -18.59,
+          "ci95": 28.02
+        },
+        {
+          "id": "c1_2",
+          "deals": 240,
+          "bb_per_100": -23.37,
+          "ci95": 32.58
+        },
+        {
+          "id": "c0_11",
+          "deals": 240,
+          "bb_per_100": -35.21,
+          "ci95": 27.49
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "deals": 480,
+      "candidates": 8,
+      "scores": [
+        {
+          "id": "c2_5",
+          "deals": 480,
+          "bb_per_100": 58.14,
+          "ci95": 52.83
+        },
+        {
+          "id": "c2_0",
+          "deals": 480,
+          "bb_per_100": 57.19,
+          "ci95": 55.42
+        },
+        {
+          "id": "c0_10",
+          "deals": 480,
+          "bb_per_100": 46.38,
+          "ci95": 52.5
+        },
+        {
+          "id": "c2_4",
+          "deals": 480,
+          "bb_per_100": 44.38,
+          "ci95": 51.76
+        },
+        {
+          "id": "c2_3",
+          "deals": 480,
+          "bb_per_100": 43.41,
+          "ci95": 52.04
+        },
+        {
+          "id": "c2_2",
+          "deals": 480,
+          "bb_per_100": 42.6,
+          "ci95": 55.45
+        },
+        {
+          "id": "c2_1",
+          "deals": 480,
+          "bb_per_100": 39.9,
+          "ci95": 51.01
+        },
+        {
+          "id": "c1_0",
+          "deals": 480,
+          "bb_per_100": 38.34,
+          "ci95": 50.65
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "deals": 960,
+      "candidates": 4,
+      "scores": [
+        {
+          "id": "c2_0",
+          "deals": 960,
+          "bb_per_100": 3.08,
+          "ci95": 39.72
+        },
+        {
+          "id": "c3_1",
+          "deals": 960,
+          "bb_per_100": -0.87,
+          "ci95": 38.95
+        },
+        {
+          "id": "c2_5",
+          "deals": 960,
+          "bb_per_100": -5.26,
+          "ci95": 37.74
+        },
+        {
+          "id": "c3_0",
+          "deals": 960,
+          "bb_per_100": -6.3,
+          "ci95": 37.94
+        }
+      ]
+    }
+  ],
+  "holdout": {
+    "deals": 2000,
+    "bb_per_100": 16.85,
+    "ci95": 28.83
+  },
+  "seeds": {
+    "search_start": 61000000,
+    "holdout_start": 62001800
+  },
+  "other_fields": {
+    "tight": {
+      "deals": 1000,
+      "bb_per_100": -16.85,
+      "ci95": 35.81
+    },
+    "aggressive": {
+      "deals": 1000,
+      "bb_per_100": -18.36,
+      "ci95": 36.95
+    }
+  },
+  "base": "S55",
+  "field": "mixed",
+  "players": 6,
+  "depth_bb": 100,
+  "ranges": false,
+  "seconds": 136.4,
+  "scope": "Simulated chips against the named in-repo opponent field; not evidence about other opponents."
+}

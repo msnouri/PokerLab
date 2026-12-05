@@ -16,7 +16,7 @@ sys.path.insert(0,str(ROOT/'poker_lab'))
 
 def main():
     from pokerlab.strategies import all_strategies,selectable_strategies
-    assert len(all_strategies())==80 and len(selectable_strategies())==90
+    assert len(all_strategies())==80 and len(selectable_strategies())==93
     papers=json.loads((ROOT/'research/papers.json').read_text())['papers']
     assert len(papers)==19 and any(p['id']=='iro_prm_plus' for p in papers)
     from pokerlab.research.last_iterate import audit as audit_last_iterate
@@ -54,15 +54,20 @@ def main():
             duration=sum(f.info.get('duration',0) for f in ImageSequence.Iterator(image))
             assert duration==item['duration_ms'],(path,duration,item['duration_ms'])
         assert item['bytes']<8_000_000,'README GIF exceeds 8 MB budget'
+    for item in media.get('stills',[]):
+        path=ROOT/item['path'];assert hashlib.sha256(path.read_bytes()).hexdigest()==item['sha256'],path
+        with Image.open(path) as image:
+            assert image.format=='PNG' and list(image.size)==item['size'],path
     for arch in ('arm64','intel'):
         d=json.loads((ROOT/f'desktop/validation-v2-macos-{arch}.json').read_text())
         assert d['fields_wrong']==d['repeat_fields_wrong']==0
         assert d['coverage']>=.98 and d['critical_correct_frames']/d['frames']>=.85
         assert d['validation']['passed']
-    summary={'passed':True,'original_policies':80,'selectable_policies':90,'papers':len(papers),
+    summary={'passed':True,'original_policies':80,'selectable_policies':93,'papers':len(papers),
         'last_iterate_experiment':last_iterate,
         'audited_final_hands':final['total_hands'],'retained_initial_hands':initial_count,
         'local_links_checked':checked_links,'animations_checked':len(media['outputs']),
+        'stills_checked':len(media.get('stills',[])),
         'scope':'Data, media and link integrity; not live capture or production accuracy.'}
     if '--output' in sys.argv:
         Path(sys.argv[sys.argv.index('--output')+1]).write_text(json.dumps(summary,indent=2)+'\n')

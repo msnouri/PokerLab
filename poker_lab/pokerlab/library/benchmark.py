@@ -6,6 +6,11 @@ reset every hand (cash-game chips, no ICM). Opponents are this repository's
 own heuristic baselines, so results say nothing about human or solver fields.
 
     python -m pokerlab.library.benchmark --deals 3000 --workers 2
+    python -m pokerlab.library.benchmark --deals 4000 --candidates T05
+
+With --candidates, only those policies (and S55, which they are paired with)
+are played and merged into the existing results; S55 must reproduce its
+recorded numbers exactly, which checks that nothing else changed.
 """
 import argparse
 import json
@@ -23,7 +28,7 @@ FORMATS={
  'heads_up_100bb_vs_S55':dict(players=2,depth=100,field='S55'),
  'heads_up_12bb_vs_S55':dict(players=2,depth=12,field='S55'),
 }
-CANDIDATES=('S55','T01','T02','T03','T04')
+CANDIDATES=('S55','T01','T02','T03','T04','T05','T07')
 
 
 def chunk(args):
@@ -56,17 +61,25 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--deals',type=int,default=3000)
     parser.add_argument('--workers',type=int,default=2)
+    parser.add_argument('--candidates',default=None,help='Comma-separated ids to add to existing results')
     args=parser.parse_args()
     size=250
-    jobs=[(f,c,min(size,args.deals-o),o) for f in FORMATS for c in CANDIDATES for o in range(0,args.deals,size)]
+    chosen=CANDIDATES if not args.candidates else tuple(dict.fromkeys(['S55']+args.candidates.split(',')))
+    jobs=[(f,c,min(size,args.deals-o),o) for f in FORMATS for c in chosen for o in range(0,args.deals,size)]
     collected={}
     with Pool(args.workers) as pool:
         for name,candidate,offset,nets in pool.imap_unordered(chunk,jobs):
             collected.setdefault((name,candidate),{})[offset]=nets
+    previous=json.loads(OUT.read_text())['results'] if args.candidates and OUT.exists() else {}
     results={}
     for name in FORMATS:
-        flat={c:[x for o in sorted(collected[(name,c)]) for x in collected[(name,c)][o]] for c in CANDIDATES}
-        results[name]={c:summarize(flat[c],None if c=='S55' else flat['S55']) for c in CANDIDATES}
+        flat={c:[x for o in sorted(collected[(name,c)]) for x in collected[(name,c)][o]] for c in chosen}
+        fresh={c:summarize(flat[c],None if c=='S55' else flat['S55']) for c in chosen}
+        if previous:
+            if previous[name]['S55']!=fresh['S55']:
+                raise SystemExit(f'S55 did not reproduce its recorded result in {name}; rerun every candidate.')
+            fresh={**previous[name],**fresh}
+        results[name]={c:fresh[c] for c in CANDIDATES if c in fresh}
         print(name)
         for c,row in results[name].items():print('  ',c,row,flush=True)
     OUT.parent.mkdir(exist_ok=True)

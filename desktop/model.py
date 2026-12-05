@@ -62,6 +62,7 @@ def validate(data):
             raise ValueError(f"{key.replace('_', ' ')} must be true or false.")
     if data.get('heads_up_in_position') is not None and type(data['heads_up_in_position']) is not bool:
         raise ValueError('Heads-up position must be a boolean or unknown')
+    normalize_context(data)
     lo, hi = data["min_raise_to"], data["max_raise_to"]
     if (lo is None) != (hi is None):
         raise ValueError("Both raise bounds must be supplied, or both left unavailable.")
@@ -73,18 +74,52 @@ def validate(data):
     return Observation(**data)
 
 
+ACTIONS = ("fold", "check", "call", "raise", "allin")
+
+
+def normalize_context(data):
+    """Check the optional public context (history, stacks, bets, payouts) in place."""
+    players = data["players"]
+    history = []
+    for record in data.get("history", ()) or ():
+        record = tuple(record)
+        if len(record) != 9:
+            raise ValueError("Each history entry needs nine fields.")
+        seat, street, action, amount, to_call, pot, raises, stack, active = record
+        numbers = (seat, street, amount, to_call, pot, raises, stack, active)
+        if any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in numbers):
+            raise ValueError("History numbers must be non-negative integers.")
+        if seat >= players or street > 3 or action not in ACTIONS:
+            raise ValueError("History entry has an unknown seat, street or action.")
+        history.append(record)
+    data["history"] = tuple(history)
+    for key in ("stacks", "bets"):
+        values = tuple(data.get(key, ()) or ())
+        if values and (len(values) != players or any(isinstance(v, bool) or not isinstance(v, int) or v < 0
+                                                     for v in values)):
+            raise ValueError(f"{key} must list a non-negative chip count for every seat.")
+        data[key] = values
+    payouts = tuple(data.get("payouts", ()) or ())
+    if payouts and (any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1 for v in payouts)
+                    or sum(payouts) > 1 + 1e-9):
+        raise ValueError("Payouts must be prize shares between 0 and 1 that sum to at most 1.")
+    data["payouts"] = tuple(float(v) for v in payouts)
+    return data
+
+
 class Advisor:
-    def __init__(self):
+    def __init__(self, registry=None):
         self.agents = {}
         self.rng = random.Random()
+        self.registry = STRATEGIES if registry is None else registry
 
     def recommend(self, data, strategy="S55"):
         start = time.perf_counter()
         obs = validate(data)
-        if strategy not in STRATEGIES:
+        if strategy not in self.registry:
             raise ValueError("Unknown strategy.")
         if strategy not in self.agents:
-            self.agents[strategy] = Agent(STRATEGIES[strategy])
+            self.agents[strategy] = Agent(self.registry[strategy])
         agent = self.agents[strategy]
         action, amount = agent.decide(obs, self.rng.random())
         if action == "call":

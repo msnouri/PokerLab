@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "hands": 20000,
+  "seed": 47000000,
+  "model": {
+    "hands": 150000,
+    "decisions": 970066,
+    "seed": 31000000,
+    "population": "S01-S80 and T01-T04, random seating",
+    "table_sizes": {
+      "2": 0.2,
+      "3": 0.06,
+      "4": 0.07,
+      "5": 0.07,
+      "6": 0.6
+    },
+    "depths_bb": {
+      "12": 0.15,
+      "25": 0.15,
+      "50": 0.15,
+      "100": 0.4,
+      "200": 0.15
+    },
+    "preflop_contexts": 111,
+    "postflop_contexts": 36,
+    "seconds": 218.5
+  },
+  "seconds": 46.1,
+  "scope": "Held-out simulated hands of the same policy population the model was fitted to. Not evidence about human opponents.",
+  "information_bits": {
+    "preflop": {
+      "n": 68612,
+      "mean": 1.4999,
+      "ci95": 0.0092
+    },
+    "flop": {
+      "n": 21328,
+      "mean": 1.9967,
+      "ci95": 0.0183
+    },
+    "turn": {
+      "n": 13070,
+      "mean": 2.2228,
+      "ci95": 0.0254
+    },
+    "river": {
+      "n": 7863,
+      "mean": 2.387,
+      "ci95": 0.0364
+    }
+  },
+  "coverage": {
+    "preflop": {
+      "n": 68612,
+      "inside_50_percent_range": 0.4875,
+      "inside_80_percent_range": 0.7919,
+      "inside_90_percent_range": 0.8932
+    },
+    "flop": {
+      "n": 21328,
+      "inside_50_percent_range": 0.4812,
+      "inside_80_percent_range": 0.7907,
+      "inside_90_percent_range": 0.8933
+    },
+    "turn": {
+      "n": 13070,
+      "inside_50_percent_range": 0.4673,
+      "inside_80_percent_range": 0.78,
+      "inside_90_percent_range": 0.8854
+    },
+    "river": {
+      "n": 7863,
+      "inside_50_percent_range": 0.4594,
+      "inside_80_percent_range": 0.7609,
+      "inside_90_percent_range": 0.874
+    }
+  },
+  "equity_error": {
+    "all": {
+      "n": 4080,
+      "random_mae": 0.2427,
+      "range_mae": 0.1705,
+      "improvement": 0.0722,
+      "improvement_ci95": 0.0052,
+      "random_bias": 0.1441,
+      "range_bias": 0.0146
+    },
+    "facing_a_bet": {
+      "n": 2450,
+      "random_mae": 0.2261,
+      "range_mae": 0.137,
+      "improvement": 0.0892,
+      "improvement_ci95": 0.0072,
+      "random_bias": 0.1864,
+      "range_bias": 0.0175
+    },
+    "preflop": {
+      "n": 1397,
+      "random_mae": 0.1364,
+      "range_mae": 0.0837,
+      "improvement": 0.0527,
+      "improvement_ci95": 0.0055,
+      "random_bias": 0.1139,
+      "range_bias": 0.0013
+    },
+    "postflop": {
+      "n": 2683,
+      "random_mae": 0.2981,
+      "range_mae": 0.2157,
+      "improvement": 0.0824,
+      "improvement_ci95": 0.0074,
+      "random_bias": 0.1598,
+      "range_bias": 0.0216
+    }
+  }
+}

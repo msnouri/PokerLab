@@ -1,4 +1,4 @@
-.PHONY: install test report gui lab screen test-gui test-research research-report library-benchmark
+.PHONY: install test report gui lab screen test-gui test-research research-report library-benchmark sng-benchmark ranges tune demo
 install:
 	python3 -m pip install -r requirements.txt
 test:
@@ -11,6 +11,15 @@ screen:
 	python3 -m desktop --screen
 library-benchmark:
 	cd poker_lab && python3 -m pokerlab.library.benchmark --deals 4000 --workers 4
+sng-benchmark:
+	cd poker_lab && python3 -m pokerlab.library.sng_benchmark --tournaments 2000 --workers 4
+ranges:
+	cd poker_lab && python3 -m pokerlab.range_fit fit --hands 150000 --workers 4
+	cd poker_lab && python3 -m pokerlab.range_fit validate --hands 20000 --workers 4
+tune:
+	cd poker_lab && python3 -m pokerlab.tuning --base S55 --ranges --field mixed --workers 4
+demo:
+	QT_QPA_PLATFORM=offscreen python3 scripts/record_agent_lab_demo.py
 test-gui:
 	QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s desktop/tests -v
 test-research:

@@ -2,46 +2,58 @@
 
 Compared with [dickreuter/Poker](https://github.com/dickreuter/Poker) (GPL-3.0),
 PokerLab has stronger evidence (seeded benchmarks, paired intervals, CI on two
-Mac architectures) and a cleaner engine boundary (PokerKit owns the rules). It
-lacks several things that project has had for years, and a few neither has.
+Mac architectures and Linux) and a cleaner engine boundary (PokerKit owns the
+rules). The first version of this list named what it still lacked. Most of the
+top items are now in place.
+
+## Done
+
+- **Opponent ranges.** `pokerlab/ranges.py` estimates each opponent's range
+  from position, stack and every action they took, with a model fitted to
+  970,066 simulated decisions and checked on 20,000 held-out hands
+  ([results](../poker_lab/range_results/README.md)). T05 uses it and beats S55
+  six-max. The Agent Lab draws it as a heat map when you click a player.
+- **Opponent stacks in `Observation`.** Policies now see the public action
+  history, every seat's stack and bet, and the prize structure.
+- **Tournament maths.** Malmuth–Harville ICM, a sit and go structure with
+  rising blinds and eliminations, the T06 jam-or-fold policy that uses them, a
+  2,000-tournament benchmark, and a sit and go mode in the lab.
+- **Session persistence and review.** The lab saves every decision to a local
+  SQLite file. The review window shows agreement by position and street, your
+  tendencies, and the spots you played differently, largest estimated cost
+  first, each one replayable.
+- **Strategy editor.** Copy a heuristic, move its parameters, watch the range
+  grid change, test it against your table and save it as U01 to U99. Saved
+  strategies work in the lab, the opponents dialog and the JSON bot.
+- **Parameter search.** Successive halving with the paired benchmark as the
+  fitness function, a held-out check and a robustness check on other fields.
+  It found T07 ([runs](../poker_lab/tuning_results/README.md)).
+- **Linux capture.** X11 window capture and the Wayland sharing picker
+  ([guide](LINUX.md)).
 
 ## Policy quality
 
-1. **Opponent ranges.** Every equity number is against uniformly random hands.
-   A range model conditioned on position and action (even a coarse one: open,
-   3-bet, call, check-raise buckets) would change more decisions than any new
-   heuristic. The T03 result shows why: a range-blind MDF over-calls.
-2. **Opponent stacks in `Observation`.** Policies see only the hero's stack, so
-   effective-stack decisions (T01, SPR, commitment) use an upper bound.
-3. **Multi-street search.** The R-series solves one street of a reduced
+1. **Multi-street search.** The R-series solves one street of a reduced
    heads-up game. Depth-limited re-solving from the current public state
    (DeepStack, Pluribus) is the step that made research agents strong.
-4. **Tournament maths.** `risk` is a scalar margin. An ICM model
-   (Malmuth–Harville) for the final-table and bubble spots is a contained project.
-5. **Bet-size abstraction.** Policies choose one size per spot. Two or three
+2. **Ranges for people.** The range model was fitted to this repository's
+   bots. Refitting it from real hand histories would make the estimates mean
+   something against people, which needs the import below.
+3. **Bet-size abstraction.** Policies choose one size per spot. Two or three
    sizes with frequencies would let the range matrix show sizing splits.
 
 ## Tooling
 
-6. **Hand-history import and review.** Parse the text hand histories that
-   poker sites export, replay each decision through any policy, and list the
-   largest disagreements. This is the main thing users of the reference project
-   get from its "strategy analyzer", and it works on finished sessions.
-7. **Strategy editor.** The 80 heuristics are parameter sets; a form that edits
-   a copy, shows the range matrix changing live, and saves to a JSON file.
-8. **Session persistence.** The lab session is in memory. A local SQLite log
-   (spot, action, coach action, result) would enable leak reports per street
-   and per position.
-9. **Parameter search.** The reference project ships a genetic algorithm. Here
-   the paired-deal benchmark is already the fitness function; add a
-   successive-halving or Bayesian search over `Strategy` fields.
-10. **Windows and Linux capture.** Vision Studio is macOS-only.
+4. **Hand-history import.** Parse the text hand histories that poker sites
+   export and feed them to the review window, so finished sessions from
+   elsewhere can be graded the same way as lab sessions.
+5. **Windows capture.** Vision Studio captures on macOS and Linux only.
 
 ## Distribution
 
-11. **Signed, notarized Mac app.** `packaging/` builds an unsigned bundle; see
-    [`packaging/README.md`](../packaging/README.md) for the signing step.
-12. **A project licence**, then topics on the GitHub page.
+6. **Signed, notarized Mac app.** `packaging/` builds an unsigned bundle; see
+   [`packaging/README.md`](../packaging/README.md) for the signing step.
+7. **A project licence**, then topics on the GitHub page.
 
 ## Scope note on real-money sites
 

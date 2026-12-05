@@ -40,7 +40,7 @@ class ResearchGuiTests(unittest.TestCase):
         from desktop.app import Window
         window = Window()
         try:
-            self.assertEqual(window.strategy.count(), 90)
+            self.assertEqual(window.strategy.count(), 93)
             self.assertEqual(window.strategy.currentData(), 'S55')
             window.strategy.setCurrentIndex(window.strategy.findData('R03'))
             window.player_count.setCurrentIndex(window.player_count.findData(2))

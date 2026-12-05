@@ -12,8 +12,11 @@
 
 **A research AI agent for testing and comparing poker strategies.** Explore
 heuristic, CFR-family and textbook-theory policies, run reproducible benchmarks,
-and play against them in a desktop lab that shows each policy's reasoning and ranges. Table vision, replay tools, and
-on-device OCR (Apple Vision on Mac, Tesseract on Linux) connect observed table state to agent research.
+and play against them in a desktop lab that shows each policy's reasoning,
+estimates every opponent's range from their betting, runs sit and go
+tournaments with payout-aware advice, and reviews your decisions afterwards.
+Table vision, replay tools, and on-device OCR (Apple Vision on Mac, Tesseract
+on Linux) connect observed table state to agent research.
 
 [**Get started on Mac →**](#run-the-desktop-gui-on-mac) ·
 [**Get started on Linux →**](#run-the-desktop-gui-on-linux) ·
@@ -25,33 +28,49 @@ on-device OCR (Apple Vision on Mac, Tesseract on Linux) connect observed table s
 
 ## See it in action
 
-![Agent Lab walkthrough: coach, policy comparison, showdown, choosing opponents, quiz, watch and the Nash jam range](docs/media/agent-lab.gif)
+![Agent Lab walkthrough: coach, policy comparison, opponent ranges, showdown, opponents, quiz, watch, sit and go, review, strategy editor and the Nash jam range](docs/media/agent-lab.gif)
 
 **Sit down, get coached, decide.** `python -m desktop --lab` (or **Open agent
-lab** in Studio) deals a hand and puts four things next to the table:
+lab** in Studio) deals a hand and puts these next to the table:
 
-- **Coach** — your policy's move, with equity against the price.
-- **Same spot, other policies** — pin up to five and see where they disagree.
-- **Preflop range** — the policy is asked about all 169 hands in your exact
+- **Coach.** Your policy's move, with your equity against the price. Once
+  someone has bet, it also shows your equity against the hands they are likely
+  to hold.
+- **Same spot, other policies.** Pin up to five and see where they disagree.
+- **Preflop range.** The policy is asked about all 169 hands in your exact
   spot, so the matrix is what it does, not a drawing of what it should do.
-- **Session** — net big blinds, bb/100 and how often you matched the coach.
+- **Their ranges.** Click any player to see the hands their betting points to.
+- **Reads.** VPIP, PFR and aggression under each player, counted from the
+  hands you have seen. Hover for 3-bets, c-bets and showdown numbers.
+- **Session.** Net big blinds, bb/100 and how often you matched the coach.
 
-| Choose who you play against | Short stacks: the Nash jam range |
+| Click a player to read their range | Sit and go, with prize-money prices |
 |---|---|
-| ![Opponents dialog: a policy or Random for each seat](docs/media/agent-lab-opponents.png) | ![Heads-up at 12 bb with the Nash jam range](docs/media/agent-lab-shortstack.png) |
+| ![An opponent's estimated range as a heat map, with equity against it](docs/media/agent-lab-range.png) | ![A sit and go on the bubble: ICM price next to the chip price](docs/media/agent-lab-sng.png) |
+| **Review the session afterwards** | **Edit, test and tune a strategy** |
+| ![Review: agreement by position and street, tendencies, replayable disagreements](docs/media/agent-lab-review.png) | ![Strategy editor: sliders, live range preview, quick test and auto-tune](docs/media/agent-lab-editor.png) |
 
-It plays like a cash game: named opponents keep their seats, the button moves,
-stacks carry over and a busted player rebuys. **Opponents…** seats a policy of
-your choice in each chair, or random ones whose policy stays hidden until you
-choose to show it.
+Play a cash game or a sit and go. At a cash table named opponents keep their
+seats, the button moves, stacks carry over and a busted player rebuys. In a
+sit and go the blinds rise, busted players leave and the top two are paid, and
+when you face an all-in the coach prices the call in prize money (ICM) as well
+as in chips. **Opponents…** seats a policy of your choice in each chair, or
+random ones whose policy stays hidden until you choose to show it.
 
-**Quiz** mode hides the answer until you act and grades the decision; **Watch**
-lets the policy play your seat. Keyboard first: `F` `C` `R`, `1`–`5` for sizes,
-`↵` for the coach's move, `Space` for the next hand. Advice, comparison and
-range together take a few milliseconds. [Agent Lab guide](docs/AGENT_LAB.md).
+**Quiz** mode hides the answer until you act and grades the decision. **Watch**
+lets the policy play your seat. Every decision is saved on your computer, and
+**Review** shows where you differ from a policy by position and street,
+largest estimated cost first, with each spot replayable. **Edit ✎** copies a
+strategy into an editor where the range grid follows the sliders, a quick test
+plays it against your table, and auto-tune searches nearby settings and checks
+the winner on fresh deals. Keyboard first: `F` `C` `R`, `1`–`5` for sizes, `↵`
+for the coach's move, `Space` for the next hand. [Agent Lab guide](docs/AGENT_LAB.md).
 
-PokerKit handles legal actions and settlement. S55 stays the default: neither
-the reduced-game research proxies nor the library policies beat it here.
+PokerKit handles legal actions and settlement. S55 is the default coach. Three
+newer policies beat it in paired benchmarks against this repository's bots.
+T05 reads opponents' ranges, T07 adds parameters found by the automatic tuner,
+and T06 prices tournament all-ins under ICM.
+[Results](poker_lab/library_results/README.md).
 
 ![Agent Lab: table, coach, policy comparison, preflop range and session](docs/media/agent-lab.png)
 
@@ -74,7 +93,7 @@ of OCR and includes a capture-timing sidecar. Start directly with
 
 | See the state | Keep the evidence | Compare the policies |
 |---|---|---|
-| 53 fields for a six-seat table, with explicit unknowns and stale-state checks | Calibrated regions, labelled examples, saved sessions and timing diagnostics | 80 heuristic configurations, six CFR-family research options and four reference-backed library policies; two- or six-player practice |
+| 53 fields for a six-seat table, with explicit unknowns and stale-state checks | Calibrated regions, labelled examples, saved sessions and timing diagnostics | 80 heuristic configurations, six CFR-family research options, seven library policies and your own. Two or six players, cash or sit and go |
 
 *The GIFs and screenshots show the actual Qt app with generated practice
 tables, recorded on Linux/offscreen. They are edited walkthroughs, not live-client recordings or
@@ -118,13 +137,30 @@ latency benchmarks. [Recording scripts and provenance](docs/VERIFICATION.md#read
   benchmark a pretrained DQN or CFR policy. The separate research study tests
   our own reduced CFR-family blueprints. **No general superiority claim is supported.**
 
-- Library policies (T01–T04: Nash jam-or-fold solved in this repository,
-  solver-frequency opening by seat, minimum-defence-frequency play with
-  geometric sizing, and their combination): 64,000 paired hands per policy
-  across four formats. None beats S55 six-max; the MDF policy loses about
-  98 bb/100 to the baseline field at 100 bb.
-  [Results](poker_lab/library_results/README.md) ·
+- Library policies were paired against S55 on 64,000 hands each across four
+  formats. Textbook rules alone (T01 to T04, which are Nash jam-or-fold solved
+  in this repository, solver opening frequencies by seat, minimum-defence play
+  with geometric sizing, and their combination) do not beat S55 six-max, and
+  the MDF policy loses about 98 bb/100 at 100 bb. Reading opponents does. T05,
+  which is S55 with its equity measured against estimated ranges, gains
+  24.6 ± 14.4 bb/100 six-max at 100 bb, and T07, its tuned version, gains
+  51.9 ± 19.2. [Results](poker_lab/library_results/README.md) ·
   [sources](docs/STRATEGY_REFERENCES.md).
+- The opponent range model was fitted to 970,066 simulated decisions and
+  tested on 20,000 held-out hands. When the hero faces a bet, the error of its
+  equity estimate against the opponent's actual cards falls from 0.23 to 0.14,
+  and the estimate's 90 % ranges hold the actual hand 87 to 89 % of the time.
+  [Validation](poker_lab/range_results/README.md).
+- In 2,000 six-player turbo sit and gos, T06 (ICM jam-or-fold) took 33.2 % of
+  the prize pool against 21.1 % for S55. A fair share is 16.7 %.
+- Automatic tuning runs successive halving over 14 S55 parameters with the
+  paired benchmark as the fitness function. The plain S55 search found nothing
+  that held up on held-out deals. The range-aware search found T07, which beat
+  T05 by 30.9 ± 20.4 bb/100 on 2,000 held-out deals.
+  [Runs](poker_lab/tuning_results/README.md).
+- All of these numbers are against this repository's own bots, and the range
+  model was fitted to the same population. They show what reading opponents is
+  worth when the model fits them, not how the policies fare against people.
 
 The simulations assume ordinary two-card no-limit Texas Hold'em. Tournament
 payouts and the full blind schedule are research assumptions, not a verified
@@ -140,8 +176,11 @@ event submission. Read the report's methodology and adapter limitations.
 | [`poker_lab/strategies.csv`](poker_lab/strategies.csv) | All 80 numerical configurations and conceptual attribution |
 | [`github_comparison/`](github_comparison/) | External-policy adapter, source downloader, results and source inventory |
 | [`poker_lab/tests/`](poker_lab/tests/) | Legality, determinism, information boundaries, equity and settlement checks |
-| [`desktop/`](desktop/) | Vision Studio, Agent Lab, first workbench, calibrated vision, tests, and Mac setup guide |
-| [`poker_lab/pokerlab/library/`](poker_lab/pokerlab/library/) | Plug-in policies T01–T04, the push/fold solver, and their paired benchmark |
+| [`desktop/`](desktop/) | Vision Studio, Agent Lab with session review and strategy editor, first workbench, calibrated vision, tests, and Mac setup guide |
+| [`poker_lab/pokerlab/library/`](poker_lab/pokerlab/library/) | Plug-in policies T01 to T07, the push/fold solver, and the cash and sit and go benchmarks |
+| [`poker_lab/pokerlab/ranges.py`](poker_lab/pokerlab/ranges.py) | Opponent range estimates and equity against them, fitted by `range_fit.py` and checked in [`range_results/`](poker_lab/range_results/) |
+| [`poker_lab/pokerlab/tournament.py`](poker_lab/pokerlab/tournament.py) | Sit and go structure, ICM and the tournament runner |
+| [`poker_lab/pokerlab/tuning.py`](poker_lab/pokerlab/tuning.py) | Automatic tuning on paired deals, with its runs in [`tuning_results/`](poker_lab/tuning_results/) |
 | [`docs/`](docs/) | [Agent Lab](docs/AGENT_LAB.md), [adding a strategy](docs/ADDING_A_STRATEGY.md), [roadmap](docs/ROADMAP.md), verification ledger |
 | [`packaging/`](packaging/) | PyInstaller recipe for a Mac app bundle (unsigned; untested on macOS) |
 | [`research/`](research/) | Paper catalog, BibTeX, research report, figures and reproduction guide |
@@ -167,10 +206,11 @@ This is a source application, not a signed standalone `.app`.
 See the [Vision Studio guide](desktop/VISION_STUDIO.md) for setup, the complete
 feature table, data fields, benchmarks, and remaining native-device checks.
 The **Open agent lab** button in Studio, or `bash "Launch Poker Lab.command" --lab`,
-opens the [Agent Lab](docs/AGENT_LAB.md): two- or six-player practice at five
-stack depths with all 90 policies, including research options R01–R06 and
-library policies T01–T04, each showing whether its own model or the S55
-fallback produced the action. `python -m desktop --classic` opens the first workbench.
+opens the [Agent Lab](docs/AGENT_LAB.md): two- or six-player cash games at five
+stack depths, or sit and gos, with all 93 policies and any you save from the
+editor. Research options R01 to R06 and library policies T01 to T07 show
+whether their own model or a fallback produced each action.
+`python -m desktop --classic` opens the first workbench.
 
 ## Run the desktop GUI on Linux
 
@@ -211,11 +251,26 @@ python -m pokerlab.bot < example_observation.jsonl
 ```
 
 The bot defaults to S55. Choose a different candidate with `--strategy S01`
-through `--strategy S80`, a research option `R01` through `R06`, or a library
-policy `T01` through `T04`. To add your own, see
+through `--strategy S80`, a research option `R01` through `R06`, a library
+policy `T01` through `T07`, or a strategy saved in the Agent Lab editor
+(`U01` and up). To add your own, see
 [Adding a strategy](docs/ADDING_A_STRATEGY.md).
 The JSON interface is neutral and requires mapping
 to a competition's actual SDK.
+
+## Reproduce the range model, tournament and tuning results
+
+```bash
+cd poker_lab
+python -m pokerlab.range_fit fit --hands 150000 --workers 8         # pokerlab/range_model.json
+python -m pokerlab.range_fit validate --hands 20000 --workers 8     # range_results/validation.json
+python -m pokerlab.library.benchmark --deals 4000 --workers 8       # library_results/benchmark.json
+python -m pokerlab.library.sng_benchmark --tournaments 2000 --workers 8
+python -m pokerlab.tuning --base S55 --ranges --field mixed --workers 8
+```
+
+Every run is seeded, so the same command gives the same numbers. Each results
+folder has a README that explains them.
 
 ## Reproduce the external-policy comparison
 

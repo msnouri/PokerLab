@@ -12,6 +12,7 @@ datas = [
     (str(ROOT / 'desktop' / 'assets'), 'desktop/assets'),
     (str(ROOT / 'desktop' / 'mac_compatibility.json'), 'desktop'),
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'preflop.json'), 'pokerlab'),
+    (str(ROOT / 'poker_lab' / 'pokerlab' / 'range_model.json'), 'pokerlab'),
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'research' / 'blueprints.json'), 'pokerlab/research'),
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'library' / 'pushfold.json'), 'pokerlab/library'),
 ]

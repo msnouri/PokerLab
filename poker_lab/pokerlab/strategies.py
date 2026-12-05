@@ -30,6 +30,7 @@ class Strategy:
     premium_only: bool = False
     adapt: bool = False
     risk: float = 0.
+    ranges: bool = False
     research: str = ''
     policy: str = ''
 
