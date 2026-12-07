@@ -1,0 +1,5 @@
+# CPU-only example (after installing requirements.txt):
+# python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+# Ordinary GUI/bot use requires no torch installation.
+-r requirements.txt
+torch==2.9.1

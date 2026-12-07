@@ -7,6 +7,7 @@ that ended in a showdown, and only for the players who reached it.
 from collections import Counter, deque
 from dataclasses import asdict, replace
 import random
+import uuid
 import time
 
 import numpy as np
@@ -127,6 +128,7 @@ class LabTable:
         self.seated = list(range(players))
         self.places = {}
         self.button = self.rng.randrange(players)
+        self.public_session_id = uuid.uuid4().hex
         self.hand_no = 0
         self.rebuys = 0
         self.over = False
@@ -168,6 +170,9 @@ class LabTable:
         if self.hand_no:
             self._move_button()
         self.hand_no += 1
+        for bot in self.bots:
+            if bot is not None:
+                bot.start_hand()
         self.notes = []
         if self.structure:
             sb, self.bb = self.structure.blinds(self.hand_no)
@@ -235,6 +240,7 @@ class LabTable:
             i / (self.n - 1), self.raises, self.raiser == i, i in self.checked,
             tournament=self.structure is not None, remaining=self.n, heads_up_in_position=in_position,
             history=tuple(self.public), stacks=tuple(s.stacks), bets=tuple(s.bets),
+            hand_id=f'lab-{self.public_session_id}-{self.hand_no}',
             payouts=self.payouts()[:self.n])
 
     def _act(self, i, action, amount=0):

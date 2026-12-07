@@ -40,8 +40,10 @@ class ResearchGuiTests(unittest.TestCase):
         from desktop.app import Window
         window = Window()
         try:
-            self.assertEqual(window.strategy.count(), 93)
+            self.assertEqual(window.strategy.count(), 95)
             self.assertEqual(window.strategy.currentData(), 'S55')
+            for sid in ('T08','T09'):
+                self.assertGreaterEqual(window.strategy.findData(sid),0)
             window.strategy.setCurrentIndex(window.strategy.findData('R03'))
             window.player_count.setCurrentIndex(window.player_count.findData(2))
             end = time.monotonic()+10
@@ -71,6 +73,30 @@ class ResearchGuiTests(unittest.TestCase):
         table = PracticeTable(seed=38021, players=2)
         with self.assertRaises(ValueError):
             validate({**table.view()['observation'], 'heads_up_in_position': 'true'})
+
+    def test_new_experiments_in_agent_lab_and_public_hand_boundary(self):
+        from desktop.labmodel import LabTable, Coach
+        for sid in ('T08','T09'):
+            table = LabTable(seed=508,players=2,opponents=['S55'])
+            coach = Coach(seed=509)
+            identifiers = []
+            for hand in range(12):
+                if hand:
+                    table.new_hand()
+                if not table.view()['pending']:
+                    continue  # The opponent can fold before the hero acts.
+                identifiers.append(table.view()['observation']['hand_id'])
+                while table.view()['pending']:
+                    data = table.view()['observation']
+                    self.assertEqual(data['hand_id'],identifiers[-1])
+                    result = coach.advise(data,sid)
+                    self.assertIn(result['action'],('fold','call','raise','check'))
+                    table.act(result['action'],result['raise_to'] or 0)
+            self.assertEqual(len(set(identifiers)),len(identifiers))
+            self.assertGreaterEqual(len(identifiers),3)
+        table = PracticeTable(seed=38021,players=2)
+        with self.assertRaises(ValueError):
+            validate({**table.view()['observation'],'hand_id':38021})
 
 
 if __name__ == '__main__':

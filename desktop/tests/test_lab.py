@@ -96,7 +96,12 @@ class LabModelTests(unittest.TestCase):
 
     def test_deals_are_reproducible_and_hands_cannot_be_skipped(self):
         a, b = LabTable(seed=9), LabTable(seed=9)
-        self.assertEqual(a.view(), b.view())
+        av,bv = a.view(),b.view()
+        # The public session label is deliberately independent of the deck.
+        # Strip only that label; every card/action/view field must still match.
+        if av['observation'] is not None:
+            self.assertNotEqual(av['observation'].pop('hand_id'),bv['observation'].pop('hand_id'))
+        self.assertEqual(av,bv)
         if a.view()['pending']:
             with self.assertRaises(ValueError):
                 a.new_hand()

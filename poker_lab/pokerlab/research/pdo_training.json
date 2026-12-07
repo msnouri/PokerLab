@@ -1,0 +1,89 @@
+{
+  "seed": 510001000,
+  "validation_seed": 510002000,
+  "updates": 64,
+  "episodes_per_update": 6,
+  "ppo_epochs": 3,
+  "clip": 0.2,
+  "entropy_coefficient": 0.01,
+  "discount": 1.0,
+  "learning_rate": 0.0003,
+  "hidden": 16,
+  "message_layers": 2,
+  "rank_channels": 3,
+  "candidate_top_k": 3,
+  "random_candidates": 3,
+  "training_game_sizes": [
+    6,
+    12
+  ],
+  "training_families": [
+    "Kuhn normal-form subsets",
+    "random",
+    "transitive plus cyclic"
+  ],
+  "validation_games": 24,
+  "validation_do_admissions": 4.083333333333333,
+  "selected_update": 64,
+  "selected_validation_admissions": 6.291666666666667,
+  "curve": [
+    {
+      "update": 1,
+      "loss": 11.513881047566732,
+      "transitions": 48,
+      "validation_mean_admissions": 13.25
+    },
+    {
+      "update": 8,
+      "loss": 7.426747639973958,
+      "transitions": 46,
+      "validation_mean_admissions": 7.833333333333333
+    },
+    {
+      "update": 16,
+      "loss": 6.740390658378601,
+      "transitions": 47,
+      "validation_mean_admissions": 7.208333333333333
+    },
+    {
+      "update": 24,
+      "loss": 5.024886091550191,
+      "transitions": 51,
+      "validation_mean_admissions": 6.75
+    },
+    {
+      "update": 32,
+      "loss": 3.3725046118100486,
+      "transitions": 40,
+      "validation_mean_admissions": 6.791666666666667
+    },
+    {
+      "update": 40,
+      "loss": 2.7312747836112976,
+      "transitions": 46,
+      "validation_mean_admissions": 7.083333333333333
+    },
+    {
+      "update": 48,
+      "loss": 1.3871029615402222,
+      "transitions": 30,
+      "validation_mean_admissions": 7.0
+    },
+    {
+      "update": 56,
+      "loss": 4.2858955065409345,
+      "transitions": 56,
+      "validation_mean_admissions": 6.625
+    },
+    {
+      "update": 64,
+      "loss": 2.8359075586001077,
+      "transitions": 49,
+      "validation_mean_admissions": 6.291666666666667
+    }
+  ],
+  "seconds": 53.320654676000004,
+  "torch": "2.9.1+cpu",
+  "scope": "Independent small-budget local Predictive-DO; author code/checkpoints not used; no S55 matrix in PPO training.",
+  "sha256": "5887412a41cc502f967517d19efde09fc1457776ebcf7b0c0194702afb578e55"
+}

@@ -72,6 +72,13 @@ T05 reads opponents' ranges, T07 adds parameters found by the automatic tuner,
 and T06 prices tournament all-ins under ICM.
 [Results](poker_lab/library_results/README.md).
 
+**New paper experiments:** T08 tests SLME style-mixture ranges; T09 plays a
+frozen population mixture produced by an independently trained Predictive
+Double Oracle. Both are available in the selector. Across 48,000 new local
+test hands, neither established an improvement after the planned statistical
+correction; S55 stays the default.
+[Methods, scope and results](research/OPPONENT_POPULATION.md).
+
 ![Agent Lab: table, coach, policy comparison, preflop range and session](docs/media/agent-lab.png)
 
 ## Vision Studio: read a table from pixels
@@ -93,7 +100,7 @@ of OCR and includes a capture-timing sidecar. Start directly with
 
 | See the state | Keep the evidence | Compare the policies |
 |---|---|---|
-| 53 fields for a six-seat table, with explicit unknowns and stale-state checks | Calibrated regions, labelled examples, saved sessions and timing diagnostics | 80 heuristic configurations, six CFR-family research options, seven library policies and your own. Two or six players, cash or sit and go |
+| 53 fields for a six-seat table, with explicit unknowns and stale-state checks | Calibrated regions, labelled examples, saved sessions and timing diagnostics | 80 heuristic configurations, six CFR-family research options, nine library policies and your own. Two or six players, cash or sit and go |
 
 *The GIFs and screenshots show the actual Qt app with generated practice
 tables, recorded on Linux/offscreen. They are edited walkthroughs, not live-client recordings or
@@ -111,7 +118,7 @@ latency benchmarks. [Recording scripts and provenance](docs/VERIFICATION.md#read
   Intel, with zero wrong accepted values. Changed-frame recognition p95:
   **1.36 s / 3.54 s**. These 24-frame calibrated fixtures exclude capture,
   display and startup; live end-to-end performance still needs device testing.
-- **Research you can rerun:** 19 papers and **385,000 hands** across the initial
+- **Research you can rerun:** 21 papers and **385,000 hands** across the initial
   and revised paper-policy experiments, with raw outcomes, paired confidence
   intervals and frozen-model hashes. [Research PDF](research/poker_research_report.pdf)
   · [LaTeX](research/poker_research_report.tex) · [Reading list](research/READING_LIST.md).
@@ -177,7 +184,7 @@ event submission. Read the report's methodology and adapter limitations.
 | [`github_comparison/`](github_comparison/) | External-policy adapter, source downloader, results and source inventory |
 | [`poker_lab/tests/`](poker_lab/tests/) | Legality, determinism, information boundaries, equity and settlement checks |
 | [`desktop/`](desktop/) | Vision Studio, Agent Lab with session review and strategy editor, first workbench, calibrated vision, tests, and Mac setup guide |
-| [`poker_lab/pokerlab/library/`](poker_lab/pokerlab/library/) | Plug-in policies T01 to T07, the push/fold solver, and the cash and sit and go benchmarks |
+| [`poker_lab/pokerlab/library/`](poker_lab/pokerlab/library/) | Plug-in policies T01 to T09, the push/fold solver, and the cash and sit and go benchmarks |
 | [`poker_lab/pokerlab/ranges.py`](poker_lab/pokerlab/ranges.py) | Opponent range estimates and equity against them, fitted by `range_fit.py` and checked in [`range_results/`](poker_lab/range_results/) |
 | [`poker_lab/pokerlab/tournament.py`](poker_lab/pokerlab/tournament.py) | Sit and go structure, ICM and the tournament runner |
 | [`poker_lab/pokerlab/tuning.py`](poker_lab/pokerlab/tuning.py) | Automatic tuning on paired deals, with its runs in [`tuning_results/`](poker_lab/tuning_results/) |
@@ -207,8 +214,8 @@ See the [Vision Studio guide](desktop/VISION_STUDIO.md) for setup, the complete
 feature table, data fields, benchmarks, and remaining native-device checks.
 The **Open agent lab** button in Studio, or `bash "Launch Poker Lab.command" --lab`,
 opens the [Agent Lab](docs/AGENT_LAB.md): two- or six-player cash games at five
-stack depths, or sit and gos, with all 93 policies and any you save from the
-editor. Research options R01 to R06 and library policies T01 to T07 show
+stack depths, or sit and gos, with all 95 policies and any you save from the
+editor. Research options R01 to R06 and library policies T01 to T09 show
 whether their own model or a fallback produced each action.
 `python -m desktop --classic` opens the first workbench.
 
@@ -252,7 +259,7 @@ python -m pokerlab.bot < example_observation.jsonl
 
 The bot defaults to S55. Choose a different candidate with `--strategy S01`
 through `--strategy S80`, a research option `R01` through `R06`, a library
-policy `T01` through `T07`, or a strategy saved in the Agent Lab editor
+policy `T01` through `T09`, or a strategy saved in the Agent Lab editor
 (`U01` and up). To add your own, see
 [Adding a strategy](docs/ADDING_A_STRATEGY.md).
 The JSON interface is neutral and requires mapping

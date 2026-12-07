@@ -80,6 +80,8 @@ ACTIONS = ("fold", "check", "call", "raise", "allin")
 def normalize_context(data):
     """Check the optional public context (history, stacks, bets, payouts) in place."""
     players = data["players"]
+    if not isinstance(data.get('hand_id',''),str) or len(data.get('hand_id',''))>160:
+        raise ValueError('Hand identifier must be an opaque public label of at most 160 characters.')
     history = []
     for record in data.get("history", ()) or ():
         record = tuple(record)

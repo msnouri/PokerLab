@@ -1,6 +1,6 @@
 # Research strategies and evaluation
 
-**Six GUI research options, 19 papers, and an offline IRO-PRM+ experiment.**
+**Six GUI research options, 21 papers, and an offline IRO-PRM+ experiment.**
 The algorithms converge in small imperfect-information games, but their current
 Hold'em proxies do not beat S55. S55 remains the default. This is an evaluation
 of our implementations and abstraction, not a reproduction of the champion
@@ -142,7 +142,7 @@ PYTHONPATH=poker_lab python -m pokerlab.bot --strategy R06 < observations.jsonl
 
 The original `all_strategies()` and original experiment retain exactly 80
 heuristic candidates. `selectable_strategies()` exposes those, R01–R06 and the
-seven library policies T01–T07 (93 in total) to the GUI and JSON bot. No existing experiment output or historical report is overwritten.
+nine library policies T01–T09 (95 in total) to the GUI and JSON bot. No existing experiment output or historical report is overwritten.
 
 ## Citation snapshot
 
@@ -151,3 +151,11 @@ complete literature-wide ranking. Update them separately with
 `python research/update_citations.py`, review `papers.updated.json`, then rebuild
 the report after accepting any changes. The updater never fuzzy-matches an
 unverified title. Source papers and books are linked, not redistributed.
+
+## December 2026 experiments
+
+[SLME and Predictive Double Oracle](OPPONENT_POPULATION.md) add T08/T09,
+with independent implementations, shipped frozen assets, 48,000 scored
+Hold’em hands and 96 held-out finite games. They did not establish a reliable
+playing-strength gain; the learned admission solver was slower than DO.
+[Complete evidence](../poker_lab/research_results/opponent_population_2026_12/README.md).

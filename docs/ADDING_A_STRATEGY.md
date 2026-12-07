@@ -104,3 +104,16 @@ python -m pokerlab.library.sng_benchmark --tournaments 2000 --workers 4         
 existing file, after checking that S55 reproduces its recorded numbers. State
 the source of the idea and what the benchmark showed, including when it loses.
 `poker_lab/library_results/README.md` is the format to follow.
+
+## Per-hand state
+
+A policy may implement `reset_hand()`; the engine calls it through
+`Agent.start_hand()`. The Agent Lab also provides an opaque public `hand_id`
+that changes between hands. External feeds must provide a reliable boundary
+for policies such as T09, which keeps one sampled member for the entire hand.
+Never expose the shuffled-deck seed as a hand identifier. Without a boundary,
+T09 reports its S55 fallback.
+
+T08/T09 are independently implemented, experimental paper adapters. See
+[their scope and evaluation](../research/OPPONENT_POPULATION.md). Adding an ID
+does not imply reproduction of an author’s full system.

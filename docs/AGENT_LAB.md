@@ -56,7 +56,7 @@ their decisions from the range number.
 ![Opponents dialog: a policy or Random for each seat](media/agent-lab-opponents.png)
 
 **Opponents…** in the top bar chooses who you play against. Each seat takes any
-of the 93 policies, a strategy you saved in the editor, or **Random**, which
+of the 95 policies, a strategy you saved in the editor, or **Random**, which
 draws one of the 87 heuristic and library policies when the table opens.
 Presets fill all seats at once (mixed, all random, tight, loose-aggressive,
 callers, five copies of S55). Untick "Show each opponent's policy" and the

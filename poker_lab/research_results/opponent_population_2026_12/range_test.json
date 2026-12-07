@@ -1,0 +1,16 @@
+{
+  "hands": 500,
+  "seed": 21000000000,
+  "fitted_mean_log_likelihood": -0.748558154517394,
+  "uniform_mean_log_likelihood": -0.7517414139464487,
+  "paired_log_score_gain": 0.0031832594290545886,
+  "synthetic_expected_weights": [
+    0.75,
+    0.25
+  ],
+  "synthetic_fitted_weights": [
+    0.7499999994031937,
+    0.2500000005968064
+  ],
+  "scope": "Public-action predictive log score on new hands; not true-style recovery or profit."
+}

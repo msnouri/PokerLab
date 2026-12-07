@@ -31,6 +31,7 @@ def play_hand(strategies,stacks,bb,seed,stats=None,tournament=False,trace=False,
     state.deck_cards=deque(PK_CARDS[c] for c in order)
     for i in range(n): state.deal_hole(2,i)
     agents=agents if agents is not None else [Agent(s,blueprint_data=blueprint_data) for s in strategies]
+    for agent in agents:agent.start_hand()
     decision_rng=[random.Random(seed*104729+i*15485863+271) for i in range(n)]
     stats=stats if stats is not None else [[3.,10.,2.,8.] for _ in range(n)]
     raiser=None;street=-1;raises=0;checked=set();voluntary=set()

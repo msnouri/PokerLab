@@ -86,7 +86,7 @@ The opening demo is a generated six-seat table. The reader analyzes its rendered
 pixels, using known card art and independently rendered labelled control/status
 examples. Names and multi-digit amounts use OCR; single-digit and unavailable-bound
 examples are also calibrated. Per-hand fixture labels enter only the separate
-benchmark. No strategy runs in Studio. To play practice hands with all 93 selectable policies, open the
+benchmark. No strategy runs in Studio. To play practice hands with all 95 selectable policies, open the
 [Agent Lab](../docs/AGENT_LAB.md) (`--classic` keeps the first workbench with the manual table reader):
 
 ```bash

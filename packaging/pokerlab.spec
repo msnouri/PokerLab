@@ -14,6 +14,9 @@ datas = [
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'preflop.json'), 'pokerlab'),
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'range_model.json'), 'pokerlab'),
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'research' / 'blueprints.json'), 'pokerlab/research'),
+    (str(ROOT / 'poker_lab' / 'pokerlab' / 'research' / 'style_library.npz'), 'pokerlab/research'),
+    (str(ROOT / 'poker_lab' / 'pokerlab' / 'research' / 'slme_profile.json'), 'pokerlab/research'),
+    (str(ROOT / 'poker_lab' / 'pokerlab' / 'research' / 'pdo_mixture.json'), 'pokerlab/research'),
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'library' / 'pushfold.json'), 'pokerlab/library'),
 ]
 # Policies are loaded by name at run time, so list every module explicitly.
@@ -25,7 +28,7 @@ a = Analysis(
     pathex=[str(ROOT), str(ROOT / 'poker_lab')],
     datas=datas,
     hiddenimports=hidden,
-    excludes=['matplotlib', 'scipy', 'tkinter'],
+    excludes=['matplotlib', 'scipy', 'torch', 'tkinter'],
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='PokerLab', console=False,

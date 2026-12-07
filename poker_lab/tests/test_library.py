@@ -23,7 +23,7 @@ class RegistryTests(unittest.TestCase):
     def test_library_extends_selection_without_touching_the_original_eighty(self):
         self.assertEqual(len(all_strategies()), 80)
         ids = [s.id for s in library_strategies()]
-        self.assertEqual(ids, ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07'])
+        self.assertEqual(ids, ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09'])
         self.assertEqual(len({s.id for s in selectable_strategies()}), len(selectable_strategies()))
         for entry in entries():
             self.assertTrue(entry.source and entry.scope and entry.label)

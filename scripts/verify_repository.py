@@ -16,11 +16,13 @@ sys.path.insert(0,str(ROOT/'poker_lab'))
 
 def main():
     from pokerlab.strategies import all_strategies,selectable_strategies
-    assert len(all_strategies())==80 and len(selectable_strategies())==93
+    assert len(all_strategies())==80 and len(selectable_strategies())==95
     papers=json.loads((ROOT/'research/papers.json').read_text())['papers']
-    assert len(papers)==19 and any(p['id']=='iro_prm_plus' for p in papers)
+    assert len(papers)==21 and any(p['id']=='iro_prm_plus' for p in papers)
     from pokerlab.research.last_iterate import audit as audit_last_iterate
     last_iterate=audit_last_iterate(ROOT/'poker_lab/research_results/iro_prm_2026_11')
+    from pokerlab.research.opponent_population_benchmark import audit as audit_population
+    population=audit_population(ROOT/'poker_lab/research_results/opponent_population_2026_12')
     spec=importlib.util.spec_from_file_location('research_report',ROOT/'research/build_report.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     final=json.loads((module.RESULTS/'benchmark.json').read_text());module.audit(final)
@@ -63,8 +65,9 @@ def main():
         assert d['fields_wrong']==d['repeat_fields_wrong']==0
         assert d['coverage']>=.98 and d['critical_correct_frames']/d['frames']>=.85
         assert d['validation']['passed']
-    summary={'passed':True,'original_policies':80,'selectable_policies':93,'papers':len(papers),
+    summary={'passed':True,'original_policies':80,'selectable_policies':95,'papers':len(papers),
         'last_iterate_experiment':last_iterate,
+        'opponent_population_experiment':population,
         'audited_final_hands':final['total_hands'],'retained_initial_hands':initial_count,
         'local_links_checked':checked_links,'animations_checked':len(media['outputs']),
         'stills_checked':len(media.get('stills',[])),

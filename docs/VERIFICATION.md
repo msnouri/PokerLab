@@ -178,3 +178,16 @@ The Agent Lab screenshots are grabs of the running windows made by
 `scripts/record_agent_lab_demo.py` with the seeds above. They are unedited;
 the walkthrough GIF adds only a caption strip. The opening screen is the same
 one `python -m desktop --lab --seed 120 --screenshot out.png` produces.
+
+## December 7: opponent and population experiments
+
+T08/T09 are independently implemented preprint adapters with explicit heads-up
+cash scope. The research tests cover analytic SLME weights and hidden-card
+marginalization, invalid calibration inputs, finite-game LP certificates,
+per-hand population persistence and fallback, real legal Hold’em hands, exact
+Kuhn value, exported actor parity and actual CPU PPO parameter updates.
+GUI tests check both selector entries, public hand identifiers and play through
+multiple hands. The repository audit recomputes the 48,000-hand study and its
+twelve paired contrasts from raw data and verifies all retained asset hashes.
+The separate CI training job installs CPU PyTorch; the normal GUI needs no torch.
+See [methods and limits](../research/OPPONENT_POPULATION.md).

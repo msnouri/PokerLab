@@ -1,6 +1,6 @@
 # PokerLab on Linux
 
-Agent Lab, all 93 policies, Vision Studio, calibrated table reading, replays,
+Agent Lab, all 95 policies, Vision Studio, calibrated table reading, replays,
 and local MP4 recording run on Linux. The initial Linux CI target is Ubuntu
 24.04 x86_64 with Python 3.12. Other distributions need equivalent libraries;
 they are not all validated. macOS keeps ScreenCaptureKit and Apple Vision.

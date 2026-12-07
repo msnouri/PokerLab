@@ -64,6 +64,8 @@ class Observation:
     stacks: tuple = ()
     bets: tuple = ()
     payouts: tuple = ()
+    # Opaque PUBLIC hand label, never a shuffled-deck seed. Optional for old callers.
+    hand_id: str = ''
 
 
 def stable_seed(hole,board,opponents):
@@ -136,7 +138,12 @@ class Agent:
             from .library import build
             self.research_policy=build(strategy.policy)
 
-    def decide(self,o:Observation,draw:float=.5):
+    def start_hand(self):
+        """Reset a per-hand population draw without disclosing engine state."""
+        reset=getattr(self.research_policy,'reset_hand',None)
+        if reset is not None:reset()
+
+    def decide(self,o:Observation,draw:float=.5,*,equity_override=None):
         """Return ('fold'|'call'|'raise', raise_to). Zero cost call is check.
 
         `draw` is a uniform variate supplied by the runner, independent of the
@@ -160,7 +167,12 @@ class Agent:
         odds=o.to_call/(pot+o.to_call) if o.to_call else 0.
         eq=equity(tuple(sorted(o.hole)),o.board,o.active-1)
         pressure=min(.18,.035*o.street_raises+.06*o.to_call/max(pot,1))
-        if s.ranges and o.history:
+        if equity_override is not None:
+            import math
+            if not isinstance(equity_override,(int,float)) or not math.isfinite(equity_override) or not 0<=equity_override<=1:
+                raise ValueError('Equity override must be finite and between zero and one')
+            eq=float(equity_override);pressure=0.
+        elif s.ranges and o.history:
             # The fitted range model already accounts for what the betting
             # says about the opponents, so the heuristic penalty is dropped.
             from .ranges import hero_equity

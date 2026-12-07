@@ -1,0 +1,35 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs,hyperref}
+\title{SLME and Predictive Double Oracle: Independent PokerLab Experiments}
+\author{PokerLab}
+\date{December 7, 2026}
+\begin{document}
+\maketitle
+\noindent Neither candidate established an improvement after twelve planned paired comparisons were corrected using Holm\textquotesingle s method. S55 remains the default. The local learned admission solver was slower than classical Double Oracle.
+\section{Scope and methods}
+T08 implements maximum-likelihood EM over a fitted 80-style likelihood library; hidden hands and the latent style are marginalized. The prior uses 500 partial histories after 48,000 labeled simulator training hands. Its action-feature adapter is approximate and its population prior frozen. OISR is not implemented.
+T09 uses independently trained graph-actor PPO with a privileged full-matrix critic: 64 updates, six episodes per update, 16 hidden units, and separate validation. The Hold\textquotesingle em matrix was excluded from PPO training. All 3,160 heuristic pairs were measured on 24 duplicate deals in both seats (151,680 hands), then solved to produce a frozen mixture sampled once per hand. A matrix equilibrium is not full-game exploitability.
+\section{Held-out play}
+The 48,000 scored hands use heads-up no-limit Hold\textquotesingle em with 100-BB reset stacks and no rake. Four candidates face three fields on 2,000 identical deals each, repeated in both seats. Each pair is one independent unit. The following are paired candidate-minus-baseline differences in BB/100, with marginal Student-$t$ 95\% intervals. Twelve tests share a Holm correction.
+\begin{center}\small\begin{tabular}{llrr}\toprule Field & Comparison & Difference [95\% CI] & Holm $p$ \\ \midrule
+S55 opponent & T08 $-$ S55 & +9.11 [-6.75, +24.98] & 1.0000 \\
+S55 opponent & T08 $-$ T05 & +12.15 [+0.53, +23.78] & 0.4049 \\
+S55 opponent & T09 $-$ S55 & -14.28 [-28.61, +0.05] & 0.4570 \\
+S55 opponent & T09 $-$ T05 & -11.24 [-34.02, +11.54] & 1.0000 \\
+Four-style population & T08 $-$ S55 & +8.09 [-18.41, +34.59] & 1.0000 \\
+Four-style population & T08 $-$ T05 & +7.59 [-3.09, +18.27] & 1.0000 \\
+Four-style population & T09 $-$ S55 & -28.93 [-49.67, -8.18] & 0.0755 \\
+Four-style population & T09 $-$ T05 & -29.43 [-54.71, -4.15] & 0.2478 \\
+Novel parameter style & T08 $-$ S55 & -6.58 [-33.07, +19.91] & 1.0000 \\
+Novel parameter style & T08 $-$ T05 & -7.58 [-19.23, +4.08] & 1.0000 \\
+Novel parameter style & T09 $-$ S55 & -10.00 [-39.02, +19.02] & 1.0000 \\
+Novel parameter style & T09 $-$ T05 & -10.99 [-43.90, +21.92] & 1.0000 \\
+\bottomrule\end{tabular}\end{center}
+\section{Finite-game evaluation and limits}
+On 96 new finite games, mean admissions were 4.02 for classical DO, 5.58 for learned local PDO and 7.95 for random admission. On the measured Hold\textquotesingle em population they were 49, 58 and 85 respectively. Every final gap is independently checked against its retained matrix. Exact Kuhn enumeration recovers value $-1/18$.
+The 500-hand held-out predictive log-score gain for SLME is 0.00318 nats per hand over a uniform style prior. This does not establish stronger play or true-style recovery. Observed T08 p95 policy-call latency is roughly 18--22 ms on this Linux CPU, excluding capture, OCR, UI and cold start. No online games or multiplayer experiments were run.
+\section{Sources and evidence}
+Both sources are preprints; author benchmarks are not independently reproduced here. Nguyen, Seo and Wang: \url{https://arxiv.org/abs/2611.40619v1}. Murthy, Guan, Fridovich-Keil and Topcu: \url{https://arxiv.org/abs/2612.05665v1}. Their poker experiments concern fixed-bet Leduc and Kuhn respectively, not full no-limit Hold\textquotesingle em.
+Code, raw outcomes, checkpoints, hashes, solver matrices and reproducible audits: \url{https://github.com/msnouri/PokerLab/tree/main/poker_lab/research_results/opponent_population_2026_12}. Full scope and reproduction notes: \url{https://github.com/msnouri/PokerLab/blob/main/research/OPPONENT_POPULATION.md}.
+\end{document}

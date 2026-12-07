@@ -474,7 +474,70 @@
       "nlhe_checkpoint_url": null,
       "local_experiment": "poker_lab/research_results/iro_prm_2026_11",
       "experiment_proposal": "Equal-time IRO-PRM+, CFR+ and PDCFR+ training; latest/averaged snapshots; exact reduced-game NashConv; held-out duplicate-deal S55 matches with deal-level intervals."
+    },
+    {
+      "id": "slme_opponent",
+      "title": "Scalable Opponent Strategy Estimation in Imperfect-Information Games",
+      "year": 2026,
+      "primary_url": "https://arxiv.org/abs/2611.40619v1",
+      "authors": [
+        "Tri-An D. Nguyen",
+        "Garrett Seo",
+        "Xintong Wang"
+      ],
+      "idea": "Maximum-likelihood EM over a finite strategy library, with hidden histories marginalized; OISR offers a separate library-free approach.",
+      "option": "T08",
+      "implementation": "Independent SLME EM optimizer and fitted HU NLHE likelihood adapter; frozen population prior, not exact library behavior or paper reproduction. OISR reading only.",
+      "citation_count": null,
+      "publication_status": "preprint; no peer-reviewed venue verified",
+      "first_submitted": "2026-11-30",
+      "verified_at": "2026-12-07",
+      "players": "heads-up/two-player; no multiplayer poker benchmark",
+      "betting": "fixed-bet Leduc in paper; no full NLHE evidence",
+      "author_reported_evidence": "Leduc and two Deal or No Deal sizes; 10 independent worlds per role. Authors report normalized regret below 0.01 at one observation per opponent information set for representable library mixtures. Unrepresentable opponents expose library misspecification.",
+      "limitations": [
+        "Finite-library coverage matters; local action-feature likelihoods approximate the actual heuristics.",
+        "No full NLHE or multiplayer result.",
+        "Our EM uses a 2,000-iteration cap; we do not claim the paper optimization-gap stopping certificate."
+      ],
+      "author_code_url": "https://anonymous.4open.science/r/opponent-modeling-811E/",
+      "author_code_note": "Paper links anonymous author release; access returned HTTP 403 in this environment. No author code or checkpoint used.",
+      "nlhe_checkpoint_url": null,
+      "local_experiment": "poker_lab/research_results/opponent_population_2026_12",
+      "experiment_proposal": "Fit 80 heuristic likelihood proxies; calibrate from partial public histories; compare T08 against S55 and existing T05 on fresh duplicate deals and a novel style."
+    },
+    {
+      "id": "predictive_do",
+      "title": "Predictive Double Oracle: Learning Strategy Admission to Accelerate Equilibrium Computation",
+      "year": 2026,
+      "primary_url": "https://arxiv.org/abs/2612.05665v1",
+      "authors": [
+        "Surya Murthy",
+        "Yue Guan",
+        "David Fridovich-Keil",
+        "Ufuk Topcu"
+      ],
+      "idea": "A rank-graph actor with a full-payoff privileged critic learns finite-game strategy admission through PPO.",
+      "option": "T09",
+      "implementation": "Independent small-budget local GNN/PPO training; frozen mixture over the 80 original heuristics. Empirical matrix equilibrium only; full paper suite not reproduced.",
+      "citation_count": null,
+      "publication_status": "preprint; no peer-reviewed venue verified",
+      "first_submitted": "2026-12-03",
+      "verified_at": "2026-12-07",
+      "players": "heads-up/two-player zero-sum matrix games; no multiplayer guarantee",
+      "betting": "fixed-bet Kuhn poker in paper; no full NLHE benchmark",
+      "author_reported_evidence": "Table 2: Kuhn-trained local admission averages 9.47 iterations versus 9.97 for classical DO; privileged global initialization 7.70. Kuhn gain largely disappears by 512 strategies per player.",
+      "limitations": [
+        "Full payoff matrix available for privileged critic training.",
+        "Restricted-game expansion savings do not establish saved poker simulation queries.",
+        "Finite empirical population gap is not full-game exploitability or a guarantee about unknown true payoffs."
+      ],
+      "author_code_url": null,
+      "author_code_note": "No official author repository or released checkpoint URL verified in the primary paper.",
+      "nlhe_checkpoint_url": null,
+      "local_experiment": "poker_lab/research_results/opponent_population_2026_12",
+      "experiment_proposal": "Train a local admission actor separately from the poker matrix; solve a duplicate-deal 80-policy population; compare exact gap, admissions and timing with DO and random admission, then test the frozen mixture against S55/T05."
     }
   ],
-  "catalog_updated_at_utc": "2026-11-30"
+  "catalog_updated_at_utc": "2026-12-07"
 }

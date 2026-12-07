@@ -25,6 +25,8 @@ Citation counts measure indexed impact, not playing strength. Missing counts are
 | [Deep (Predictive) Discounted Counterfactual Regret Minimization](https://ojs.aaai.org/index.php/AAAI/article/view/38780) | 2026 | 0 | Reading only |
 | [Dynamic Discounted Counterfactual Regret Minimization](https://proceedings.iclr.cc/paper_files/paper/2024/hash/a89331e2ecbbd9d9618bc94717a91155-Abstract-Conference.html) | 2024 | Unavailable | Reading only |
 | [Linear Last-Iterate Convergence of Single-Call Scale-Invariant Regret Matching](https://arxiv.org/abs/2611.36410v1) | 2026 | Unavailable | IRO-PRM+ offline experiment |
+| [Scalable Opponent Strategy Estimation in Imperfect-Information Games](https://arxiv.org/abs/2611.40619v1) | 2026 | Unavailable | T08 (experimental) |
+| [Predictive Double Oracle: Learning Strategy Admission to Accelerate Equilibrium Computation](https://arxiv.org/abs/2612.05665v1) | 2026 | Unavailable | T09 (experimental) |
 
 ## What to read first
 
@@ -35,5 +37,7 @@ For recent developments, PDCFR+ (IJCAI 2024) is already available as R06 in the 
 OpenAlex can split proceedings, repositories and preprints. Counts here use one verified record per paper and are not a complete citation audit. CFR and MCCFR matched institutional records; their counts may especially understate total impact. DDCFR is unavailable because a fuzzy match returned an unrelated paper and was rejected. The Libratus issue year is 2018 although its online record is 2017.
 
 Added November 30, 2026: [IRO-PRM+](IRO_PRM_PLUS.md), a preprint with an independently implemented offline candidate. Its equal-time latest/average experiment is separate from the historical R01–R06 report. Citation counts for the older papers retain their original snapshot date.
+
+Added December 7, 2026: [SLME and Predictive Double Oracle](OPPONENT_POPULATION.md), two preprints with independent experimental adapters T08/T09. Their separate 48,000-hand evaluation did not establish a playing-strength gain after correction; local learned admission was slower than DO. OISR remains reading only. Author results are distinct from local results.
 
 The implementation notes and evaluation are in [README.md](README.md).

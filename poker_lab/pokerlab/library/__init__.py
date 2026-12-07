@@ -56,7 +56,7 @@ class Policy:
 
 def load():
     """Import the bundled policy modules once; third-party modules may register too."""
-    for name in ('pushfold','positional','mdf','combined','rangeaware','icmjam','tuned'):
+    for name in ('pushfold','positional','mdf','combined','rangeaware','icmjam','tuned','slme','predictive_population'):
         import_module(f'{__name__}.{name}')
     return REGISTRY
 
