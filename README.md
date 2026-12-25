@@ -89,11 +89,25 @@ to T12 against strangers and departs further as it gets to know a player.
 | The first 50 of those hands | +45 | +69 | +621 | +27 |
 | **Sit and gos** against random bots, share of the prize pool (a fair share is 16.7 %) | 17.3 % | 34.8 % | 46.1 % | 22.0 % |
 
+**Two to six players.** The networks learned at all of these table sizes. The
+first two rows show what a network trained against one policy wins when that
+policy sits in every other seat, so lower is better. It was not tested with
+three or four players.
+
+| Players at the table | 6 | 5 | 4 | 3 | 2 |
+|---|---|---|---|---|---|
+| Lost by T10 to a network trained against it | **109** | **113** | – | – | **218** |
+| Lost by S55 | 1,005 | 958 | – | – | 584 |
+| T10 in sessions of 300 hands against random bots | +116 | +138 | +182 | +158 | +191 |
+| S55 in the same sessions | +41 | +44 | +34 | +26 | +15 |
+| T10's share of the prizes in a sit and go | 35 % | 38 % | 41 % | 45 % | – |
+| A fair share | 17 % | 20 % | 25 % | 33 % | – |
+
 Cash results are in big blinds per 100 hands. T10 plays much like T12 at first,
 and what it earns grows with its record of the table. It is the least beatable
-of the four and still far from unbeatable: the first row is a lower bound, and a
-perfect player would show zero there. Everything was measured against this
-repository's bots and networks, not people.
+of the four and still far from unbeatable. What a trained network wins is a lower
+bound, and heads-up a perfect player would lose nothing. Everything was measured
+against this repository's bots and networks, not people.
 [How they were trained and what did not work](poker_lab/pokerlab/valuenet/README.md) ·
 [all results](poker_lab/library_results/README.md).
 
@@ -129,7 +143,7 @@ of OCR and includes a capture-timing sidecar. Start directly with
 
 | See the state | Keep the evidence | Compare the policies |
 |---|---|---|
-| 53 fields for a six-seat table, with explicit unknowns and stale-state checks | Calibrated regions, labelled examples, saved sessions and timing diagnostics | 80 heuristic configurations, six CFR-family research options, twelve library policies and your own. Two or six players, cash or sit and go |
+| 53 fields for a six-seat table, with explicit unknowns and stale-state checks | Calibrated regions, labelled examples, saved sessions and timing diagnostics | 80 heuristic configurations, six CFR-family research options, twelve library policies and your own. Two to six players, cash or sit and go |
 
 *The GIFs and screenshots show the actual Qt app with generated practice
 tables, recorded on Linux/offscreen. They are edited walkthroughs, not live-client recordings or
@@ -232,8 +246,8 @@ This is a source application, not a signed standalone `.app`.
 See the [Vision Studio guide](desktop/VISION_STUDIO.md) for setup, the complete
 feature table, data fields, benchmarks, and remaining native-device checks.
 The **Open agent lab** button in Studio, or `bash "Launch Poker Lab.command" --lab`,
-opens the [Agent Lab](docs/AGENT_LAB.md): two- or six-player cash games at five
-stack depths, or sit and gos, with all 98 policies and any you save from the
+opens the [Agent Lab](docs/AGENT_LAB.md): cash games for two to six players at
+five stack depths, or sit and gos, with all 98 policies and any you save from the
 editor. Research options R01 to R06 and library policies T01 to T12 show
 whether their own model or a fallback produced each action.
 `python -m desktop --classic` opens the first workbench.

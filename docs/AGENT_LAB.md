@@ -198,8 +198,9 @@ opponents dialog and the JSON bot (`--strategy U01`). See
 
 ## Table options
 
-Cash game or sit and go, six-max or heads-up. Cash tables start at 12, 25, 50,
-100 or 200 big blinds. **View ▾** switches the four-colour deck, the reads
+Cash game or sit and go, for six, five, four, three or two players. Smaller
+tables use the first seats of the opponents dialog. Cash tables start at 12, 25,
+50, 100 or 200 big blinds. **View ▾** switches the four-colour deck, the reads
 under each player and whether opponents' policies are shown. The short depths
 are where T01 (Nash jam-or-fold) is in scope:
 

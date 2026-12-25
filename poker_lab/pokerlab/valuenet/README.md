@@ -58,6 +58,9 @@ Who sits at the table decides what is learned.
 | T10, one table in four | This lab's heuristic bots and random variations of them | T12 | Their record in at least 15 earlier hands, never what they are |
 | T11 | The same bots | T11 itself | That everybody is one of them |
 
+All three networks learned at tables of two to six players. About half the hands
+had six, a quarter had two and the rest three, four or five.
+
 T10's values say what an action wins when the hand is then played on the way T12
 does. Values from a solver are read the same way. T11's say what it wins when
 T11 goes on to outplay the table.
@@ -163,7 +166,7 @@ an `Observation`, so they cannot leak in.
 | `net.py`, `features.py` | Everything the app needs. numpy only |
 | `sim.c`, `native.py` | A fast simulator in C and its Python wrapper. Used for training and checks, never by the app |
 | `learner.py`, `selfplay.py`, `train.py`, `tour.py` | Training |
-| `evaluate.py`, `respond.py` | Checks: sessions, tough tables, exploitability, calibration and opening ranges |
+| `evaluate.py`, `respond.py` | Checks: sessions, tough tables, table sizes, exploitability, calibration and opening ranges |
 
 Every network has three hidden layers and about 150,000 weights. `sim.c`
 repeats PokerKit's rules, the heuristic policies and the features, so it can be

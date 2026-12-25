@@ -15,9 +15,9 @@
     },
     {
       "path": "docs/media/agent-lab.gif",
-      "sha256": "c56ef477fde28d05bb0f8297b4b42c6f67911b417acb098a76e98bd5a1cb2d4d",
-      "bytes": 2199682,
-      "duration_ms": 31750,
+      "sha256": "47ebdd486e3b3495ae0c9df8973a4ff5197a333ff81fd5c5c95644d7d9f393c9",
+      "bytes": 2427139,
+      "duration_ms": 33750,
       "size": [
         1140,
         786
@@ -153,8 +153,8 @@
   "stills": [
     {
       "path": "docs/media/agent-lab.png",
-      "sha256": "aaa3e4998d820713954817a7db890e5b786fbc55806e8629c9e09df22b3e0ed7",
-      "bytes": 270756,
+      "sha256": "971e3e20f7a6ae768285c9282fb915a9e918ba592fb70c6f83b1cb1db9aefcf7",
+      "bytes": 270753,
       "size": [
         1480,
         940
@@ -163,8 +163,8 @@
     },
     {
       "path": "docs/media/agent-lab-range.png",
-      "sha256": "daffce47a472725f887631051a4a92917c4429da99c9d47b30e22eb7c4379d06",
-      "bytes": 280423,
+      "sha256": "ef3c4fc614dcacbb2fc2b3fa051ab71c3e7285660eb30da8fbac788be1023ee3",
+      "bytes": 280422,
       "size": [
         1480,
         940
@@ -173,8 +173,8 @@
     },
     {
       "path": "docs/media/agent-lab-opponents.png",
-      "sha256": "897eea30953dc269cf37fadece95205644aa06c3df51e6d559a370c60b07548f",
-      "bytes": 51019,
+      "sha256": "1cad4d99f3f557299157edb63c6755fa54ea26f9149c73f5766436afcbd534db",
+      "bytes": 50893,
       "size": [
         520,
         444
@@ -183,8 +183,8 @@
     },
     {
       "path": "docs/media/agent-lab-sng.png",
-      "sha256": "c50759f3b18b337f2253899862218ed609584d5c77f13b5e8d725713198518cb",
-      "bytes": 281091,
+      "sha256": "ba7f37493b17a8a4c3188f9e2f8a9370297a9af5eb928e3cc69e812cf0841ef6",
+      "bytes": 281089,
       "size": [
         1480,
         940
@@ -193,8 +193,8 @@
     },
     {
       "path": "docs/media/agent-lab-review.png",
-      "sha256": "886825f9fb02f6a7af959413cb48e7d6d3b75a596c1ca0206f1afd71d5f6f5de",
-      "bytes": 211073,
+      "sha256": "9c02ebcd0b60f5052b5db64a86ae3266dc74bfc50f1c627f770ab0b8f45268c1",
+      "bytes": 210903,
       "size": [
         1380,
         900
@@ -203,8 +203,8 @@
     },
     {
       "path": "docs/media/agent-lab-editor.png",
-      "sha256": "8a86d3e7ecbc4c447e99f988ea9d33c839103d142ed020f53019ba08a339af67",
-      "bytes": 176083,
+      "sha256": "c62954a0a9d0956f9073a9572e98975de2367b3ace393f064a3d0dceede7b0b2",
+      "bytes": 176744,
       "size": [
         1180,
         800
@@ -213,8 +213,8 @@
     },
     {
       "path": "docs/media/agent-lab-shortstack.png",
-      "sha256": "47b21846efded784569a590ca7e40a640bab0113239367d1e77ceab48ddccac1",
-      "bytes": 235260,
+      "sha256": "00cf06287682c31cad6c13b9d0fe35a5cd190385d41e8a524582e55ea201f6a4",
+      "bytes": 235157,
       "size": [
         1480,
         940

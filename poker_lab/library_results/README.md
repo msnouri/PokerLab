@@ -1,7 +1,8 @@
 # Library policies against S55
 
-> **Historical results before v1.1.** Cash intervals counted seat rotations separately, and river equity dropped range weights.
-> See the [corrected evaluation](v1.1/README.md). Use commit `bb0c46c` for the original code.
+> **The results of T01 to T07 on this page are from before v1.1.** Their cash intervals counted seat rotations separately, and
+> river equity dropped range weights. See the [corrected evaluation](v1.1/README.md). Use commit `bb0c46c` for the original code.
+> [T10 to T12](#policies-that-learned-by-playing) came later and use the corrected statistics.
 
 ## Cash games
 
@@ -21,13 +22,9 @@ against S55 itself.
 | T04 all three | **−76.4 ± 19.8** | −6.6 ± 4.1 | +0.8 ± 17.6 | +0.7 ± 4.9 |
 | T05 S55 with range equity | **+24.6 ± 14.4** | +2.3 ± 3.1 | +11.6 ± 15.0 | +1.4 ± 3.1 |
 | T07 T05 with tuned parameters | **+51.9 ± 19.2** | −0.3 ± 5.0 | **+29.7 ± 19.7** | **+14.7 ± 4.5** |
-| T10 value network | −18.3 ± 20.6 | **+6.1 ± 5.6** | +3.1 ± 23.7 | **+32.6 ± 7.2** |
-| T11 trained against bots | **+451.8 ± 46.6** | **+349.7 ± 8.2** | **+444.3 ± 39.0** | **+138.8 ± 6.8** |
-| T12 balanced player | −20.7 ± 21.0 | **+6.2 ± 5.7** | +4.0 ± 24.8 | **+32.6 ± 7.2** |
 
 T06 is a tournament policy and is measured below. In a cash game it plays
-exactly as T05. T10 meets strangers here in every hand. What it does with a
-record of earlier hands is measured in [its own section](#policies-that-learned-by-playing).
+exactly as T05.
 
 ## Sit and gos
 
@@ -52,10 +49,27 @@ Tournaments lasted 67 hands on average and none hit the 400-hand cap.
 
 ## Policies that learned by playing
 
-`python -m pokerlab.valuenet.evaluate` ([`value_network.json`](value_network.json))
-checks T10, T11 and T12 where the tables above cannot. The hands are played in
-the training simulator, which the tests compare with PokerKit.
-[How the three were trained](../pokerlab/valuenet/README.md).
+T10, T11 and T12 learned from simulated hands.
+[How they were trained](../pokerlab/valuenet/README.md).
+
+**Cash games among strangers.** The same design as above, with every opponent
+new in every hand. Each interval counts a deal once, averaged over the seats, as
+in v1.1. The numbers are differences to S55 in bb/100. [`learned/`](learned/)
+holds every seat's result, and this command plays them again:
+
+```bash
+python -m pokerlab.library.benchmark --deals 4000 --candidates T10,T11,T12 --output my_run
+```
+
+| Policy | 6-max, 100 bb | 6-max, 15 bb | Heads-up, 100 bb | Heads-up, 12 bb |
+|---|---|---|---|---|
+| T10 value network | −18.3 ± 18.9 | **+6.1 ± 5.1** | +3.1 ± 19.8 | **+32.6 ± 6.1** |
+| T11 trained against bots | **+451.8 ± 62.0** | **+349.7 ± 10.5** | **+444.3 ± 34.5** | **+138.8 ± 5.1** |
+| T12 balanced player | **−20.7 ± 19.1** | **+6.2 ± 5.2** | +4.0 ± 20.6 | **+32.6 ± 6.1** |
+
+The rest of this section comes from `python -m pokerlab.valuenet.evaluate`
+([`value_network.json`](value_network.json)). Its hands are played in the
+training simulator, which the tests compare with PokerKit.
 
 **Sessions.** 1,200 sessions of 300 hands at a six-max table, 100 big blinds
 deep, against random line-ups of this repository's bots. Everybody keeps a
@@ -101,6 +115,33 @@ and nothing wins anything from an equilibrium strategy in the long run.
 | T10 | 218 ± 4 | 50 ± 1 |
 | T11 | 1,650 ± 7 | 151 ± 1 |
 | T12 | 480 ± 7 | 51 ± 1 |
+
+At a full table all the other seats play the same policy, so the trained network
+wins from five or four copies at once (100 bb).
+
+| Policy | 6 players | 5 players | Heads-up |
+|---|---|---|---|
+| S55 | 1,005 ± 8 | 958 ± 9 | 584 ± 5 |
+| T10 | 109 ± 5 | 113 ± 5 | 218 ± 4 |
+
+**Other table sizes.** Sessions as above, with fewer players (bb/100).
+
+| Player | 6 players | 5 | 4 | 3 | 2 |
+|---|---|---|---|---|---|
+| S55 | +40.7 ± 5.0 | +43.7 ± 5.2 | +34.4 ± 4.7 | +26.3 ± 4.3 | +15.4 ± 3.3 |
+| T10 | +116.4 ± 5.4 | +138.1 ± 5.7 | +181.5 ± 6.1 | +158.4 ± 6.3 | +191.4 ± 6.9 |
+| T12 | +31.5 ± 3.9 | +32.1 ± 4.1 | +36.7 ± 5.0 | +30.4 ± 4.5 | +19.6 ± 4.3 |
+
+Sit and gos with fewer entrants. The top two are paid (intervals ± 0.4 points or
+less).
+
+| Player | 6 players | 5 | 4 | 3 |
+|---|---|---|---|---|
+| S55 | 17.3 % | 20.7 % | 26.1 % | 34.4 % |
+| T10 | 34.8 % | 37.6 % | 41.1 % | 45.2 % |
+| T11 | 46.1 % | 48.9 % | 52.0 % | 55.3 % |
+| T12 | 22.0 % | 25.5 % | 31.3 % | 39.7 % |
+| A fair share | 16.7 % | 20 % | 25 % | 33.3 % |
 
 **How far to follow the values.** T10 drops an action of T12's mix when it is
 worth clearly less than the best one. The size of "clearly", as a share of the

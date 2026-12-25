@@ -26,6 +26,8 @@ def main():
     cash_hands = sum(a.size for a in cash.values())
     replayed = audit_river(release)
     assert cash_hands == 448000 and replayed == 24000
+    learned_hands = sum(a.size for a in audit_cash(ROOT / 'poker_lab/library_results/learned').values())
+    assert learned_hands == 256000
     from pokerlab.research.last_iterate import audit as audit_last_iterate
     last_iterate=audit_last_iterate(ROOT/'poker_lab/research_results/iro_prm_2026_11')
     from pokerlab.research.opponent_population_benchmark import audit as audit_population
@@ -73,7 +75,7 @@ def main():
         assert d['coverage']>=.98 and d['critical_correct_frames']/d['frames']>=.85
         assert d['validation']['passed']
     summary={'passed':True,'original_policies':80,'selectable_policies':98,'papers':len(papers),
-        'v1_1_cash_hands':cash_hands,'v1_1_replayed_hands':replayed,
+        'v1_1_cash_hands':cash_hands,'v1_1_replayed_hands':replayed,'learned_cash_hands':learned_hands,
         'last_iterate_experiment':last_iterate,
         'opponent_population_experiment':population,
         'audited_final_hands':final['total_hands'],'retained_initial_hands':initial_count,

@@ -9,7 +9,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from PySide6.QtWidgets import QApplication
-from desktop.labmodel import (LabTable, Coach, STRATEGIES, REGISTRY, DEPTHS, RANDOM, PRESETS, RANDOM_POOL, PREVIEWS,
+from desktop.labmodel import (LabTable, Coach, STRATEGIES, REGISTRY, DEPTHS, TABLE_SIZES, RANDOM, PRESETS, RANDOM_POOL, PREVIEWS,
                               autoplay, bet_presets, draft_matrix, grade, explain, hud_numbers, preview_data,
                               policy_share, reasons, refresh_custom, value_rows)
 from desktop.model import validate
@@ -19,8 +19,8 @@ refresh_custom()
 
 class LabModelTests(unittest.TestCase):
     def test_tables_conserve_chips_and_keep_opponent_cards_private(self):
-        for players in (2, 6):
-            for depth in DEPTHS:
+        for players in TABLE_SIZES:
+            for depth in DEPTHS if players in (2, 6) else (100,):
                 table = LabTable(seed=depth + players, players=players, depth_bb=depth)
                 coach = Coach(seed=1)
                 reveals = 0
@@ -106,8 +106,9 @@ class LabModelTests(unittest.TestCase):
         if a.view()['pending']:
             with self.assertRaises(ValueError):
                 a.new_hand()
-        with self.assertRaises(ValueError):
-            LabTable(players=4)
+        for players in (1, 7):
+            with self.assertRaises(ValueError):
+                LabTable(players=players)
         with self.assertRaises(ValueError):
             LabTable(depth_bb=33)
 
@@ -122,7 +123,7 @@ class LabModelTests(unittest.TestCase):
             self.assertIn('fold', {r['kind'] for r in rows})
             self.assertLessEqual(len(rows), 5)
             self.assertRegex(result['reasons'][0], r'^((Raising|Calling|Folding|Checking) (is worth .* more than \w+|looks .* '
-                                                   r'better, too little .* the balanced play)|A close decision, so it mixes)\.$')
+                                                   r'better, too close to matter here)|A close decision, so it mixes)\.$')
             matrix = coach.matrix(data, sid)
             mine = next(c for row in matrix['cells'] for c in row if c['hand'] == explain(data)['hand'])
             for kind in ('raise', 'call', 'fold'):
@@ -134,8 +135,7 @@ class LabModelTests(unittest.TestCase):
         call['policy_details'] = call['policy_details'] | {
             'distribution': [{'action': 'call', 'raise_to': None, 'probability': 1.}],
             'values': [{'action': a, 'raise_to': None, 'value': v, 'unit': 'prize'} for a, v in (('fold', 0.), ('call', -.004))]}
-        self.assertEqual(reasons(explain(data), call)[0], 'Folding looks 0.40% better, too little for a pot this size '
-                                                          'to leave the balanced play.')
+        self.assertEqual(reasons(explain(data), call)[0], 'Folding looks 0.40% better, too close to matter here.')
         call['policy_details']['values'][1]['value'] = .021
         self.assertEqual(reasons(explain(data), call)[0], 'Calling is worth +2.1% more than folding.')
         self.assertEqual(value_rows(data, coach.advise(data, 'S55')), [])
@@ -436,6 +436,28 @@ class LabWindowTests(unittest.TestCase):
         w.unpin('T01')
         self.assertNotIn('T01', w.pinned)
         w.four.setChecked(True)
+        self.assertFalse(w.grab().isNull())
+
+    def test_every_table_size_from_two_to_six(self):
+        from desktop.lab import OpponentsDialog
+        w = self.window
+        self.assertEqual([w.players.itemData(k) for k in range(w.players.count())], [6, 5, 4, 3, 2])
+        for n in (5, 4, 3, 2, 6):
+            w.players.setCurrentIndex(w.players.findData(n))
+            self.assertEqual((w.table.players, len(w.table.lineup)), (n, n - 1))
+            self.assertTrue(self.play_until(lambda: w.view['pending'] and w.table.session()['hands'] >= 2))
+            self.assertEqual(w.view['observation']['players'], n)
+            self.assertIn(w.advice['action'], ('fold', 'check', 'call', 'raise'))
+            self.assertFalse(w.grab().isNull())
+            plates = [w.felt.plates[p] for p in range(n)]
+            self.assertEqual(len(w.felt.plates), n)
+            self.assertFalse(any(a.intersects(b) for k, a in enumerate(plates) for b in plates[k + 1:]))
+            dialog = OpponentsDialog(w, w.opponents, True, True, n)
+            self.assertEqual([c.isEnabled() for c in dialog.seats], [k < n - 1 for k in range(5)])
+            dialog.close()
+        w.format.setCurrentIndex(w.format.findData('sng'))
+        w.players.setCurrentIndex(w.players.findData(5))
+        self.assertEqual(w.table.tournament()['entrants'], 5)
         self.assertFalse(w.grab().isNull())
 
     def test_opponents_can_be_chosen_or_random_and_hidden(self):

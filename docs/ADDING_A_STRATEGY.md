@@ -27,14 +27,14 @@ bot plays them with `--strategy U01`.
 ## With code: a library policy
 
 A policy is one class in `poker_lab/pokerlab/library/`. Once registered it
-appears in the Agent Lab selector, the JSON bot (`--strategy T13`) and the
+appears in the Agent Lab selector, the JSON bot (`--strategy T18`) and the
 benchmarks, with no other file to edit.
 
 ```python
 # poker_lab/pokerlab/library/tight_button.py
 from . import Policy, register
 
-@register('T13', 'Button-only opener', 'Your source here', 'Unopened pots on the button; otherwise S55')
+@register('T18', 'Button-only opener', 'Your source here', 'Unopened pots on the button; otherwise S55')
 class ButtonOnly(Policy):
     def decide(self, o, draw):
         first_in = not o.board and o.street_raises == 0 and o.pot <= 1.5 * o.big_blind
@@ -100,13 +100,15 @@ strategy editor will open it as that base with those changes.
 
 ```bash
 cd poker_lab && python -m unittest discover -s tests -v                       # legality at five depths, registry
-python -m pokerlab.library.benchmark --deals 4000 --workers 4 --candidates T13  # add your id to CANDIDATES first
+python -m pokerlab.library.benchmark --deals 4000 --workers 4 --candidates T18 --output my_run  # add your id to CANDIDATES first
 python -m pokerlab.library.sng_benchmark --tournaments 2000 --workers 4         # for tournament policies
 ```
 
-`--candidates` plays only your policy and S55 and merges the result into the
-existing file, after checking that S55 reproduces its recorded numbers. State
-the source of the idea and what the benchmark showed, including when it loses.
+`--candidates` plays only your policy and S55. The cash benchmark writes the raw
+result of every seat and a summary into the folder you name, and `--audit`
+checks one against the other. State the source of the idea and what the
+benchmark showed, including when it loses. The ids T13 to T17 are reserved in
+the [roadmap](ROADMAP.md).
 `poker_lab/library_results/README.md` is the format to follow.
 
 ## Per-hand state

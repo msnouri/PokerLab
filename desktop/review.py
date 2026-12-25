@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QGridL
                                QWidget, QHeaderView)
 
 from .lab import (FAINT, GOLD, MINT, MUTED, RED, TEXT, TableView, card, fill_strategies, label, ordinal)
-from .labmodel import Coach, MATRIX_DRAWS, REGISTRY, STREETS, action_title, explain, reasons
+from .labmodel import Coach, MATRIX_DRAWS, REGISTRY, STREETS, TABLE_SIZES, action_title, explain, reasons
 from .model import validate
 from .sessions import (POSITIONS, STREET_NAMES, disagreements, estimated_cost, kind, leak_table, regrade,
                        summary, tendencies, unpack_view)
@@ -131,7 +131,7 @@ class ReviewWindow(QMainWindow):
         for s in self.store.sessions():
             when = datetime.fromtimestamp(s["started"]).strftime("%b %d %H:%M")
             kind_ = "Sit and go" if s["format"] == "sng" else "Cash"
-            size = "6-max" if s["players"] == 6 else "heads-up"
+            size = TABLE_SIZES.get(s["players"], f"{s['players']} players").lower()
             result = (f"{ordinal(s['place'])} place" if s["place"] else f"{s['hands']} hands") if s["format"] == "sng" \
                 else f"{s['hands']} hands · {s['net_bb']:+.1f} bb"
             self.session_box.addItem(f"#{s['id']} · {when} · {kind_} {size} · {result}", s["id"])

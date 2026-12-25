@@ -114,6 +114,11 @@ def main():
     hold('Choose who you play against.','Any of the 98 policies or your own per seat, or Random. '
          'Hide their policies and read them from their play.',2.5,dialog,still='agent-lab-opponents')
     window.set_opponents(dialog.spec(),reveal=False,carry=True);dialog.close()
+    window.players.setCurrentIndex(window.players.findData(5))
+    play_until(lambda v:v['pending'])
+    hold('Two to six players.','Five sit at this table. The coach learned at every size, and the reads and '
+         'ranges follow the players you face.',2.0)
+    window.follow.click()
     play_until(lambda v:v['pending'] and not v['board'] and v['observation']['street_raises']>=1)
     window.set_mode('quiz')
     hold('Quiz mode hides the answer.','Policies show as ??? at this table. Act first; the coach, '

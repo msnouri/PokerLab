@@ -25,11 +25,12 @@ from pokerlab.valuenet.features import READS
 RANKS = "AKQJT98765432"
 STREETS = ("Preflop", "Flop", "Turn", "River")
 DEPTHS = (12, 25, 50, 100, 200)
+TABLE_SIZES = {6: "6-max", 5: "5-handed", 4: "4-handed", 3: "3-handed", 2: "Heads-up"}
 FORMATS = ("cash", "sng")
 SPEED_NAMES = {"regular": "Regular", "turbo": "Turbo", "hyper": "Hyper"}
 DEFAULT_LINEUP = ("S08", "S18", "S23", "S33", "S53")
 RANDOM = "random"
-# Opponent presets: five policy ids each (heads-up uses the first). Families are
+# Opponent presets: five policy ids each (smaller tables use the first ones). Families are
 # described in poker_lab/pokerlab/strategies.py.
 PRESETS = {
     "Mixed table": DEFAULT_LINEUP,
@@ -108,8 +109,8 @@ class LabTable:
     """
 
     def __init__(self, seed=None, players=6, depth_bb=100, opponents=None, carry=True, fmt="cash", speed="turbo"):
-        if players not in (2, 6):
-            raise ValueError("The lab table seats two or six players.")
+        if players not in TABLE_SIZES:
+            raise ValueError("The lab table seats two to six players.")
         if fmt not in FORMATS:
             raise ValueError("Format must be a cash game or a sit and go.")
         if fmt == "cash" and depth_bb not in DEPTHS:
@@ -576,8 +577,7 @@ def reasons(facts, result):
             out.insert(0, f"{name[shares[0][0]].capitalize()} is worth {gap} more than {name[other]}.")
         elif other:
             gap = value_text(top[other] - mine, details["values"][0]["unit"])
-            out.insert(0, f"{name[other].capitalize()} looks {gap[1:]} better, too little for a pot this size to leave "
-                          "the balanced play.")
+            out.insert(0, f"{name[other].capitalize()} looks {gap[1:]} better, too close to matter here.")
     elif path == "self_play_mix":
         shares = mix_shares(details["distribution"])
         out.insert(0, ("Always " if len(shares) == 1 else "With this hand it ") + mix_text(shares, need)

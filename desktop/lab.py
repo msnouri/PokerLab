@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPush
                                QSizePolicy, QToolTip, QButtonGroup, QScrollArea, QCheckBox, QDialog, QDialogButtonBox,
                                QToolButton, QMenu)
 
-from .labmodel import (LabTable, Coach, REGISTRY, DEPTHS, STREETS, RANDOM, PRESETS, DEFAULT_LINEUP, SPEED_NAMES,
+from .labmodel import (LabTable, Coach, REGISTRY, DEPTHS, STREETS, RANDOM, PRESETS, TABLE_SIZES, DEFAULT_LINEUP, SPEED_NAMES,
                        bet_presets, strategy_title, ordered_ids, is_slow, refresh_custom, value_rows,
                        exploits, grade, policy_share)
 from .sessions import decision_loss
@@ -154,12 +154,13 @@ def hud_tip(name, strategy, h):
 
 class TableView(QWidget):
     """The felt. Logical canvas 1000 x 600, scaled to fit. Click a player to read their range."""
-    SEATS6 = [(500, 548), (118, 420), (118, 176), (500, 62), (882, 176), (882, 420)]
-    SEATS2 = [(500, 548), (500, 62)]
+    # Chairs clockwise from the hero's, then the middle of the left and right side for four players.
+    SPOTS = [(500, 548), (118, 420), (118, 176), (500, 62), (882, 176), (882, 420), (118, 298), (882, 298)]
+    CHAIRS = {2: (0, 3), 3: (0, 2, 4), 4: (0, 6, 3, 7), 5: (0, 1, 2, 4, 5), 6: (0, 1, 2, 3, 4, 5)}
     # Per chair: centre of the opponent's cards, chip position, action-pill top-left.
-    CARDS6 = [None, (246, 404), (246, 200), (446, 136), (754, 200), (754, 404)]
-    BETS6 = [(628, 462), (262, 352), (262, 250), (540, 136), (700, 250), (700, 352)]
-    PILLS6 = [(300, 538), (66, 466), (66, 112), (600, 40), (830, 112), (830, 466)]
+    CARDS = [None, (246, 404), (246, 200), (446, 136), (754, 200), (754, 404), (246, 298), (754, 298)]
+    BETS = [(628, 462), (262, 352), (262, 250), (540, 136), (700, 250), (700, 352), (262, 348), (700, 348)]
+    PILLS = [(300, 538), (66, 466), (66, 112), (600, 40), (830, 112), (830, 466), (66, 344), (830, 344)]
     seatClicked = Signal(int)
 
     def __init__(self):
@@ -243,9 +244,7 @@ class TableView(QWidget):
         p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
 
     def paint_hand(self, p, v):
-        chairs = v["chairs"]
-        spots = self.SEATS6 if chairs == 6 else self.SEATS2
-        pick = (lambda table, k: table[k]) if chairs == 6 else (lambda table, k: table[0 if k == 0 else 3])
+        chairs = self.CHAIRS[v["chairs"]]
         bb = v["bb"]
         units = lambda chips: f"{chips / bb:.1f}".rstrip("0").rstrip(".")
         t = v.get("tournament")
@@ -275,8 +274,8 @@ class TableView(QWidget):
                 p.setBrush(QColor(0, 0, 0, 22))
                 p.drawRoundedRect(rect, 6, 6)
         # Chairs, starting from the hero's and going clockwise
-        for offset, (x, y) in enumerate(spots):
-            player = offset
+        for player, spot in enumerate(chairs):
+            x, y = self.SPOTS[spot]
             roster = v["roster"][player]
             seat = v["order"][player]
             plate = QRectF(x - 88, y - 28, 176, 56)
@@ -297,7 +296,7 @@ class TableView(QWidget):
                 p.setOpacity(1)
                 continue
             mine, live = seat == v["hero"], v["active"][seat]
-            toward = QPointF(*(pick(self.CARDS6, offset) or (x, y)))
+            toward = QPointF(*(self.CARDS[spot] or (x, y)))
             turn = mine and v["pending"]
             focused = self.focus == player and not mine
             p.setOpacity(1 if live or v["done"] else .5)
@@ -360,7 +359,7 @@ class TableView(QWidget):
                     draw_card(p, QRectF(toward.x() - 30 + k * 22, toward.y() - 24, 30, 42), None, self.colors)
             # Chips committed this street
             if v["bets"][seat]:
-                pos = QPointF(*pick(self.BETS6, offset))
+                pos = QPointF(*self.BETS[spot])
                 p.setPen(QPen(QColor("#6b5320"), 1))
                 p.setBrush(QColor(GOLD))
                 p.drawEllipse(pos, 7, 7)
@@ -371,7 +370,7 @@ class TableView(QWidget):
             # Last action on this street
             last = v["last_action"].get(seat)
             if last and (last["street"] == v["street"] or last["kind"] == "fold") and not v["done"]:
-                pill = QRectF(*pick(self.PILLS6, offset), 104, 20)
+                pill = QRectF(*self.PILLS[spot], 104, 20)
                 c = QColor(KIND[last["kind"]])
                 c.setAlpha(60 if last["kind"] == "fold" else 215)
                 self.pill(p, pill, last["text"], c, "#10181c" if last["kind"] != "fold" else MUTED)
@@ -710,7 +709,7 @@ def fill_strategies(combo, first=None, random_choice=False):
 class OpponentsDialog(QDialog):
     """Choose who sits at the table: a policy per seat, or a random one."""
 
-    def __init__(self, parent, spec, reveal, carry):
+    def __init__(self, parent, spec, reveal, carry, players=6):
         super().__init__(parent)
         self.setWindowTitle("Opponents")
         self.setMinimumWidth(520)
@@ -718,7 +717,7 @@ class OpponentsDialog(QDialog):
         box.setSpacing(10)
         box.addWidget(label("WHO SITS AT THE TABLE", "tag", wrap=False))
         note = label("Pick a policy for each seat, or Random to draw one when the table opens.\n"
-                     "Heads-up uses seat 2 only.", "muted")
+                     "Smaller tables use the first seats.", "muted")
         note.setMinimumHeight(38)
         box.addWidget(note)
         row = QHBoxLayout()
@@ -736,6 +735,7 @@ class OpponentsDialog(QDialog):
             combo.setMaxVisibleItems(22)
             fill_strategies(combo, random_choice=True)
             combo.activated.connect(lambda *_: self.preset.setCurrentIndex(0))
+            combo.setEnabled(k < players - 1)
             line = QHBoxLayout()
             line.addWidget(label(f"Seat {k + 2}", "muted", wrap=False))
             line.addWidget(combo, 1)
@@ -777,7 +777,7 @@ class LabWindow(QMainWindow):
         self.seed = seed
         refresh_custom()
         self.coach = Coach(seed)
-        self.opponents = list(DEFAULT_LINEUP)      # five entries; heads-up uses the first
+        self.opponents = list(DEFAULT_LINEUP)      # five entries; smaller tables use the first ones
         self.carry = True
         self.mode = "coach"
         self.advice = None
@@ -858,8 +858,8 @@ class LabWindow(QMainWindow):
         self.format.addItem("Cash game", "cash")
         self.format.addItem("Sit and go", "sng")
         self.players = QComboBox()
-        self.players.addItem("6-max", 6)
-        self.players.addItem("Heads-up", 2)
+        for n, name in TABLE_SIZES.items():
+            self.players.addItem(name, n)
         self.depth = QComboBox()
         for d in DEPTHS:
             self.depth.addItem(f"{d} bb deep", d)
@@ -1058,7 +1058,7 @@ class LabWindow(QMainWindow):
         self.refresh()
 
     def choose_opponents(self):
-        dialog = OpponentsDialog(self, self.opponents, self.felt.reveal, self.carry)
+        dialog = OpponentsDialog(self, self.opponents, self.felt.reveal, self.carry, self.table.players)
         if dialog.exec():
             self.set_opponents(dialog.spec(), dialog.reveal.isChecked(), dialog.carry.isChecked())
 
