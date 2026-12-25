@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "tournaments": 100,
+  "seed": 12000000,
+  "structure": {
+    "players": 6,
+    "speed": "turbo",
+    "hands_per_level": 8,
+    "starting_chips": 1500,
+    "payouts": [
+      0.65,
+      0.35
+    ]
+  },
+  "field": "baseline_strategies(\"mixed\")[:5]",
+  "scope": "Simulated sit and gos against in-repo heuristics; not evidence about human or real-money play.",
+  "results": {
+    "S55": {
+      "tournaments": 100,
+      "prize_share": 0.237,
+      "ci95": 0.0527,
+      "in_the_money": 0.48,
+      "wins": 0.23,
+      "average_hands": 66.1,
+      "capped": 0
+    },
+    "T01": {
+      "tournaments": 100,
+      "prize_share": 0.2455,
+      "ci95": 0.0551,
+      "in_the_money": 0.47,
+      "wins": 0.27,
+      "average_hands": 66.1,
+      "capped": 0,
+      "paired_vs_S55": 0.0085,
+      "paired_ci95": 0.0313
+    },
+    "T05": {
+      "tournaments": 100,
+      "prize_share": 0.3,
+      "ci95": 0.0534,
+      "in_the_money": 0.6,
+      "wins": 0.3,
+      "average_hands": 68.7,
+      "capped": 0,
+      "paired_vs_S55": 0.063,
+      "paired_ci95": 0.051
+    },
+    "T06": {
+      "tournaments": 100,
+      "prize_share": 0.321,
+      "ci95": 0.0608,
+      "in_the_money": 0.54,
+      "wins": 0.44,
+      "average_hands": 64.9,
+      "capped": 0,
+      "paired_vs_S55": 0.084,
+      "paired_ci95": 0.0592
+    }
+  }
+}

@@ -1,5 +1,8 @@
 # Opponent range model: fit and validation
 
+> **Historical results before v1.1.** Range estimation is unchanged. The older river equity calculation ignored combo weights.
+> See the [corrected evaluation](../library_results/v1.1/README.md). Use commit `bb0c46c` for the original code.
+
 `pokerlab/ranges.py` estimates what each opponent holds from the betting so far.
 It starts every opponent on all 1,326 starting combos minus the cards the hero
 can see, and multiplies each combo's weight by the probability of every action

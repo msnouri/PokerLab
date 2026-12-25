@@ -47,7 +47,10 @@ def main():
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--speed', default='turbo')
     parser.add_argument('--candidates', default=None, help='Comma-separated ids to add to existing results')
+    parser.add_argument('--output', type=Path, default=OUT)
     args = parser.parse_args()
+    if args.tournaments < 2 or args.workers < 1:
+        parser.error('Need at least two tournaments and one worker')
     chosen = CANDIDATES if not args.candidates else tuple(dict.fromkeys(['S55'] + args.candidates.split(',')))
     size = 100
     jobs = [(c, s, min(size, args.tournaments - s), args.speed) for c in chosen
@@ -72,14 +75,15 @@ def main():
             row.update(paired_vs_S55=round(d, 4), paired_ci95=round(dci, 4))
         out[c] = row
         print(c, row, flush=True)
-    if args.candidates and OUT.exists():
-        previous = json.loads(OUT.read_text())['results']
+    if args.candidates and args.output.exists():
+        previous = json.loads(args.output.read_text())['results']
         if previous['S55'] != out['S55']:
             raise SystemExit('S55 did not reproduce its recorded result; rerun every candidate.')
         out = {**previous, **out}
     out = {c: out[c] for c in CANDIDATES if c in out}
     s = Structure(6, args.speed)
-    OUT.write_text(json.dumps({
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps({
         'schema_version': 1, 'tournaments': args.tournaments, 'seed': SEED,
         'structure': {'players': 6, 'speed': args.speed, 'hands_per_level': s.hands_per_level,
                       'starting_chips': s.start, 'payouts': s.payouts},

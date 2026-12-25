@@ -1,5 +1,8 @@
 # SLME and Predictive Double Oracle experiments
 
+> **Historical results before v1.1.** The original T05 and T08 river calculations ignored combo weights.
+> See the [corrected evaluation](../poker_lab/library_results/v1.1/README.md). Use commit `bb0c46c` for the original code.
+
 Added December 7, 2026. **T08 and T09 are selectable experiments; S55 remains
 the default.** Neither new option demonstrated a reliable improvement over
 S55 or the existing T05 range policy in this study after the twelve planned

@@ -1,0 +1,342 @@
+{
+  "version": "1.1",
+  "pairs_per_field": 2000,
+  "replayed_hands": 24000,
+  "archived_control_hands": 24000,
+  "original_sha256": "6e5419a3757b03298ced77e693a4df06bc6cb3584cb563928c4f6ccfbb23db61",
+  "raw_sha256": "6332a964f8edc134339bfb46de6e637d034e0e7df3eea3453565c76ee4b7ae50",
+  "statistics": {
+    "performance": [
+      {
+        "field": "s55",
+        "candidate": "S55",
+        "mean_bb_per_100": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "p_two_sided": 1.0
+      },
+      {
+        "field": "s55",
+        "candidate": "T05",
+        "mean_bb_per_100": -0.66,
+        "ci95": [
+          -13.0107092094696,
+          11.690709209469599
+        ],
+        "p_two_sided": 0.9165446633332
+      },
+      {
+        "field": "s55",
+        "candidate": "T08",
+        "mean_bb_per_100": 13.88375,
+        "ci95": [
+          -1.436376924662742,
+          29.20387692466274
+        ],
+        "p_two_sided": 0.07567440370055364
+      },
+      {
+        "field": "s55",
+        "candidate": "T09",
+        "mean_bb_per_100": -14.28125,
+        "ci95": [
+          -28.610763250365352,
+          0.04826325036535195
+        ],
+        "p_two_sided": 0.050775894393782786
+      },
+      {
+        "field": "calibration_population",
+        "candidate": "S55",
+        "mean_bb_per_100": 31.6675,
+        "ci95": [
+          8.033686356753094,
+          55.30131364324691
+        ],
+        "p_two_sided": 0.00865982528538726
+      },
+      {
+        "field": "calibration_population",
+        "candidate": "T05",
+        "mean_bb_per_100": 37.1475,
+        "ci95": [
+          17.986661333179786,
+          56.30833866682022
+        ],
+        "p_two_sided": 0.0001477613948580038
+      },
+      {
+        "field": "calibration_population",
+        "candidate": "T08",
+        "mean_bb_per_100": 44.005,
+        "ci95": [
+          23.913529731592693,
+          64.09647026840732
+        ],
+        "p_two_sided": 1.8275492710597565e-05
+      },
+      {
+        "field": "calibration_population",
+        "candidate": "T09",
+        "mean_bb_per_100": 2.74,
+        "ci95": [
+          -20.096626186392456,
+          25.576626186392453
+        ],
+        "p_two_sided": 0.8139967089107712
+      },
+      {
+        "field": "novel_style",
+        "candidate": "S55",
+        "mean_bb_per_100": 8.42375,
+        "ci95": [
+          -16.658794994296507,
+          33.5062949942965
+        ],
+        "p_two_sided": 0.510205847501633
+      },
+      {
+        "field": "novel_style",
+        "candidate": "T05",
+        "mean_bb_per_100": 10.8425,
+        "ci95": [
+          -9.787682950524706,
+          31.472682950524707
+        ],
+        "p_two_sided": 0.30280042146728775
+      },
+      {
+        "field": "novel_style",
+        "candidate": "T08",
+        "mean_bb_per_100": 6.96125,
+        "ci95": [
+          -13.808242644355346,
+          27.730742644355345
+        ],
+        "p_two_sided": 0.5110551106521736
+      },
+      {
+        "field": "novel_style",
+        "candidate": "T09",
+        "mean_bb_per_100": -1.575,
+        "ci95": [
+          -31.09325838021475,
+          27.94325838021475
+        ],
+        "p_two_sided": 0.9166713547596045
+      }
+    ],
+    "paired_contrasts": [
+      {
+        "field": "s55",
+        "candidate": "T08",
+        "baseline": "S55",
+        "mean_bb_per_100": 13.88375,
+        "ci95": [
+          -1.436376924662742,
+          29.20387692466274
+        ],
+        "p_two_sided": 0.07567440370055364,
+        "holm_p": 0.6053952296044292
+      },
+      {
+        "field": "s55",
+        "candidate": "T08",
+        "baseline": "T05",
+        "mean_bb_per_100": 14.54375,
+        "ci95": [
+          3.2380583609250273,
+          25.84944163907497
+        ],
+        "p_two_sided": 0.011718021188220079,
+        "holm_p": 0.11718021188220079
+      },
+      {
+        "field": "s55",
+        "candidate": "T09",
+        "baseline": "S55",
+        "mean_bb_per_100": -14.28125,
+        "ci95": [
+          -28.610763250365352,
+          0.04826325036535195
+        ],
+        "p_two_sided": 0.050775894393782786,
+        "holm_p": 0.45698304954404506
+      },
+      {
+        "field": "s55",
+        "candidate": "T09",
+        "baseline": "T05",
+        "mean_bb_per_100": -13.62125,
+        "ci95": [
+          -32.72580458294097,
+          5.4833045829409635
+        ],
+        "p_two_sided": 0.1621869798466252,
+        "holm_p": 0.9984207970363093
+      },
+      {
+        "field": "calibration_population",
+        "candidate": "T08",
+        "baseline": "S55",
+        "mean_bb_per_100": 12.3375,
+        "ci95": [
+          -13.799764722766428,
+          38.47476472276643
+        ],
+        "p_two_sided": 0.35470490346137007,
+        "holm_p": 1.0
+      },
+      {
+        "field": "calibration_population",
+        "candidate": "T08",
+        "baseline": "T05",
+        "mean_bb_per_100": 6.8575,
+        "ci95": [
+          -2.3121693670818235,
+          16.027169367081825
+        ],
+        "p_two_sided": 0.14263154243375847,
+        "holm_p": 0.9984207970363093
+      },
+      {
+        "field": "calibration_population",
+        "candidate": "T09",
+        "baseline": "S55",
+        "mean_bb_per_100": -28.9275,
+        "ci95": [
+          -49.67025460716995,
+          -8.184745392830045
+        ],
+        "p_two_sided": 0.006293315937463922,
+        "holm_p": 0.07551979124956706
+      },
+      {
+        "field": "calibration_population",
+        "candidate": "T09",
+        "baseline": "T05",
+        "mean_bb_per_100": -34.4075,
+        "ci95": [
+          -59.81038754972516,
+          -9.004612450274841
+        ],
+        "p_two_sided": 0.007962559278273112,
+        "holm_p": 0.08758815206100423
+      },
+      {
+        "field": "novel_style",
+        "candidate": "T08",
+        "baseline": "S55",
+        "mean_bb_per_100": -1.4625,
+        "ci95": [
+          -28.025801306157636,
+          25.10080130615764
+        ],
+        "p_two_sided": 0.9140260160897622,
+        "holm_p": 1.0
+      },
+      {
+        "field": "novel_style",
+        "candidate": "T08",
+        "baseline": "T05",
+        "mean_bb_per_100": -3.88125,
+        "ci95": [
+          -15.803964366800846,
+          8.041464366800847
+        ],
+        "p_two_sided": 0.5232723745708817,
+        "holm_p": 1.0
+      },
+      {
+        "field": "novel_style",
+        "candidate": "T09",
+        "baseline": "S55",
+        "mean_bb_per_100": -9.99875,
+        "ci95": [
+          -39.02173516029549,
+          19.024235160295497
+        ],
+        "p_two_sided": 0.4993479771327856,
+        "holm_p": 1.0
+      },
+      {
+        "field": "novel_style",
+        "candidate": "T09",
+        "baseline": "T05",
+        "mean_bb_per_100": -12.4175,
+        "ci95": [
+          -45.36627624849784,
+          20.531276248497843
+        ],
+        "p_two_sided": 0.4599301544122265,
+        "holm_p": 1.0
+      }
+    ],
+    "planned_tests": 12
+  },
+  "paired_change_vs_archived": [
+    {
+      "field": "s55",
+      "candidate": "T05",
+      "mean_bb_per_100": 2.38,
+      "ci95": [
+        -6.289669152415702,
+        11.049669152415703
+      ],
+      "p_two_sided": 0.5903775450771988
+    },
+    {
+      "field": "s55",
+      "candidate": "T08",
+      "mean_bb_per_100": 4.7725,
+      "ci95": [
+        -2.7814433805283967,
+        12.326443380528396
+      ],
+      "p_two_sided": 0.2154782446483176
+    },
+    {
+      "field": "calibration_population",
+      "candidate": "T05",
+      "mean_bb_per_100": 4.9775,
+      "ci95": [
+        -3.332039799862124,
+        13.287039799862125
+      ],
+      "p_two_sided": 0.24023469802583397
+    },
+    {
+      "field": "calibration_population",
+      "candidate": "T08",
+      "mean_bb_per_100": 4.24625,
+      "ci95": [
+        -3.5433948159830697,
+        12.03589481598307
+      ],
+      "p_two_sided": 0.28517508892322474
+    },
+    {
+      "field": "novel_style",
+      "candidate": "T05",
+      "mean_bb_per_100": 1.42625,
+      "ci95": [
+        -3.288423799333563,
+        6.140923799333564
+      ],
+      "p_two_sided": 0.5530650777783086
+    },
+    {
+      "field": "novel_style",
+      "candidate": "T08",
+      "mean_bb_per_100": 5.12,
+      "ci95": [
+        -2.802662543322527,
+        13.042662543322528
+      ],
+      "p_two_sided": 0.2051638536912056
+    }
+  ],
+  "scope": "Same deals and frozen models. Change estimates are exploratory, with marginal intervals. Only the original twelve contrasts use Holm."
+}

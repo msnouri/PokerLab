@@ -1,18 +1,28 @@
-# What is missing, in priority order
+# PokerLab roadmap
 
-Compared with [dickreuter/Poker](https://github.com/dickreuter/Poker) (GPL-3.0),
-PokerLab has stronger evidence (seeded benchmarks, paired intervals, CI on two
-Mac architectures and Linux) and a cleaner engine boundary (PokerKit owns the
-rules). The first version of this list named what it still lacked. Most of the
-top items are now in place.
+## Research releases
+
+S55 remains the reference policy. Each new candidate should be selectable and
+tested on shared deals with frozen parameters and unfamiliar opponents.
+
+| Version | Focus | Evidence to collect |
+|---|---|---|
+| [1.1](../poker_lab/library_results/v1.1/README.md) | Correct river equity and deal-level statistics | Regression cases, archived deal replay, raw seat outcomes |
+| 1.2 · T13 Precision | Calibrate ranges with bet sizes and effective stacks | Held-out range log score, calibration and chip outcomes |
+| 1.3 · T14 Adaptive | Import completed histories and learn opponent tendencies with uncertainty | Chronological splits, unseen players and style changes |
+| 1.4 · T15 Sizing | Evaluate several legal bet sizes and opponent responses | Paired comparisons with single-size policies |
+| 1.5 · T16 River | Solve a reduced heads-up river game and visualize action values | Exact best responses on small games, convergence and latency |
+| 1.6 | Extend bounded search to turn and flop | Equal-budget comparisons with river-only search |
+| 2.0 · T17 Hybrid | Combine ranges, opponent memory and search | Separate heads-up and multiplayer evaluations, component tests and response times |
+
+Versions after 1.1 are proposed experiments. Their policy IDs are reserved for planning.
 
 ## Done
 
 - **Opponent ranges.** `pokerlab/ranges.py` estimates each opponent's range
   from position, stack and every action they took, with a model fitted to
   970,066 simulated decisions and checked on 20,000 held-out hands
-  ([results](../poker_lab/range_results/README.md)). T05 uses it and beats S55
-  six-max. The Agent Lab draws it as a heat map when you click a player.
+  ([results](../poker_lab/library_results/v1.1/README.md)). T05 uses these ranges. The Agent Lab draws it as a heat map when you click a player.
 - **Opponent stacks in `Observation`.** Policies now see the public action
   history, every seat's stack and bet, and the prize structure.
 - **Tournament maths.** Malmuth–Harville ICM, a sit and go structure with

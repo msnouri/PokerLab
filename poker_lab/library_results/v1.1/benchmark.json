@@ -1,0 +1,267 @@
+{
+  "schema_version": 2,
+  "version": "1.1",
+  "deals_per_format": 4000,
+  "big_blind": 20,
+  "formats": {
+    "six_max_100bb": {
+      "players": 6,
+      "depth": 100,
+      "field": "mixed"
+    },
+    "six_max_15bb": {
+      "players": 6,
+      "depth": 15,
+      "field": "mixed"
+    },
+    "heads_up_100bb_vs_S55": {
+      "players": 2,
+      "depth": 100,
+      "field": "S55"
+    },
+    "heads_up_12bb_vs_S55": {
+      "players": 2,
+      "depth": 12,
+      "field": "S55"
+    }
+  },
+  "candidates": [
+    "S55",
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T07"
+  ],
+  "raw_sha256": "87ba38a825453127c4f208845874eefcce6be23bacab7d49f5545895c1f8fe53",
+  "seed": "9000000 + 7 * zero_based_deal + len(format_name)",
+  "interval": "Two-sided Student t, 95% marginal half-width, df = deals - 1. Average all seats within deal. Pair by deal and seat before averaging.",
+  "scope": "Reset stacks, no rake. Internal opponents only. Historical seed replay.",
+  "results": {
+    "six_max_100bb": {
+      "S55": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 58.31,
+        "ci95": 14.63
+      },
+      "T01": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 58.31,
+        "ci95": 14.63,
+        "paired_vs_S55_bb_per_100": 0.0,
+        "paired_ci95": 0.0
+      },
+      "T02": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 51.41,
+        "ci95": 14.52,
+        "paired_vs_S55_bb_per_100": -6.9,
+        "paired_ci95": 6.04
+      },
+      "T03": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": -39.97,
+        "ci95": 22.48,
+        "paired_vs_S55_bb_per_100": -98.28,
+        "paired_ci95": 21.18
+      },
+      "T04": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": -18.09,
+        "ci95": 20.09,
+        "paired_vs_S55_bb_per_100": -76.4,
+        "paired_ci95": 19.29
+      },
+      "T05": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 87.57,
+        "ci95": 13.41,
+        "paired_vs_S55_bb_per_100": 29.26,
+        "paired_ci95": 13.63
+      },
+      "T07": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 116.78,
+        "ci95": 17.4,
+        "paired_vs_S55_bb_per_100": 58.47,
+        "paired_ci95": 18.79
+      }
+    },
+    "six_max_15bb": {
+      "S55": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 12.26,
+        "ci95": 3.97
+      },
+      "T01": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 12.33,
+        "ci95": 3.97,
+        "paired_vs_S55_bb_per_100": 0.06,
+        "paired_ci95": 0.04
+      },
+      "T02": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 11.01,
+        "ci95": 3.93,
+        "paired_vs_S55_bb_per_100": -1.25,
+        "paired_ci95": 2.26
+      },
+      "T03": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 0.1,
+        "ci95": 4.79,
+        "paired_vs_S55_bb_per_100": -12.17,
+        "paired_ci95": 3.81
+      },
+      "T04": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 5.7,
+        "ci95": 4.53,
+        "paired_vs_S55_bb_per_100": -6.56,
+        "paired_ci95": 4.0
+      },
+      "T05": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 16.36,
+        "ci95": 4.06,
+        "paired_vs_S55_bb_per_100": 4.1,
+        "paired_ci95": 2.94
+      },
+      "T07": {
+        "hands": 24000,
+        "deals": 4000,
+        "bb_per_100": 13.03,
+        "ci95": 5.01,
+        "paired_vs_S55_bb_per_100": 0.77,
+        "paired_ci95": 4.96
+      }
+    },
+    "heads_up_100bb_vs_S55": {
+      "S55": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 0.0,
+        "ci95": 0.0
+      },
+      "T01": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 0.0,
+        "ci95": 0.0,
+        "paired_vs_S55_bb_per_100": 0.0,
+        "paired_ci95": 0.0
+      },
+      "T02": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 5.51,
+        "ci95": 5.0,
+        "paired_vs_S55_bb_per_100": 5.51,
+        "paired_ci95": 5.0
+      },
+      "T03": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": -4.76,
+        "ci95": 13.11,
+        "paired_vs_S55_bb_per_100": -4.76,
+        "paired_ci95": 13.11
+      },
+      "T04": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 0.8,
+        "ci95": 13.45,
+        "paired_vs_S55_bb_per_100": 0.79,
+        "paired_ci95": 13.45
+      },
+      "T05": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 14.2,
+        "ci95": 10.53,
+        "paired_vs_S55_bb_per_100": 14.2,
+        "paired_ci95": 10.53
+      },
+      "T07": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 37.4,
+        "ci95": 14.47,
+        "paired_vs_S55_bb_per_100": 37.4,
+        "paired_ci95": 14.47
+      }
+    },
+    "heads_up_12bb_vs_S55": {
+      "S55": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 0.0,
+        "ci95": 0.0
+      },
+      "T01": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 2.27,
+        "ci95": 3.9,
+        "paired_vs_S55_bb_per_100": 2.27,
+        "paired_ci95": 3.9
+      },
+      "T02": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 2.48,
+        "ci95": 1.14,
+        "paired_vs_S55_bb_per_100": 2.48,
+        "paired_ci95": 1.14
+      },
+      "T03": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": -1.4,
+        "ci95": 3.48,
+        "paired_vs_S55_bb_per_100": -1.4,
+        "paired_ci95": 3.48
+      },
+      "T04": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 0.74,
+        "ci95": 4.73,
+        "paired_vs_S55_bb_per_100": 0.74,
+        "paired_ci95": 4.73
+      },
+      "T05": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 2.07,
+        "ci95": 2.77,
+        "paired_vs_S55_bb_per_100": 2.07,
+        "paired_ci95": 2.77
+      },
+      "T07": {
+        "hands": 8000,
+        "deals": 4000,
+        "bb_per_100": 15.83,
+        "ci95": 4.1,
+        "paired_vs_S55_bb_per_100": 15.83,
+        "paired_ci95": 4.1
+      }
+    }
+  }
+}

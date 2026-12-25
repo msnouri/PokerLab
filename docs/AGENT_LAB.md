@@ -44,7 +44,7 @@ equally likely and is re-weighted by how likely each of the player's actions
 was with that combo in that spot. The action probabilities were fitted to
 970,066 decisions of this repository's policies, so the estimate describes how
 those bots play. On held-out hands it cut the error of the equity estimate
-when facing a bet from 0.23 to 0.14 ([validation](../poker_lab/range_results/README.md)).
+when facing a bet from 0.226 to 0.125 ([validation](../poker_lab/library_results/v1.1/README.md)).
 Against people it is a starting point, not a read.
 
 The coach card uses the same estimate. Once someone still in the hand has
@@ -153,6 +153,12 @@ least one time in ten costs nothing, and neither does a difference below about
 a tenth of the pot, which is within the network's error. Decisions saved by older
 versions of the lab are priced the first time you open the window. **Export
 CSV** writes the decisions with their costs.
+
+Starting with v1.1, Review recalculates heads-up river equity from the saved
+observation, including spots where other players have folded. The original
+SQLite record stays intact. CSV exports include both the refreshed
+`range_equity` and the original `recorded_range_equity`. Exported actions and
+verdicts are the ones recorded during play. Review grades use the selected policy.
 
 ## Strategy editor
 

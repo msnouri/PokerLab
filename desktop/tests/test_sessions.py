@@ -112,6 +112,26 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(unpack_view(pack_view(view)), view)
         self.assertEqual(json.loads(decisions[0]['observation'])['seat'], view['hero'])
 
+    def test_legacy_river_regrade_and_export_preserve_original(self):
+        from dataclasses import asdict
+        from pokerlab.agent import Observation
+        from pokerlab.ranges import hero_equity
+        o = Observation(('As', '4s'), ('9d', 'Ad', 'Kd', 'Th', 'Qc'), 0, 2, 2, 1884, 20,
+                        382, 150, 0, 300, 1884, 0., 1, False, True,
+                        history=((1, 3, 'raise', 150, 0, 232, 0, 1884, 2),))
+        old = row(street=3, observation=json.dumps(asdict(o)), range_equity=.99, amount=0)
+        expected = hero_equity(o)
+        self.assertNotAlmostEqual(expected, old['range_equity'])
+        self.assertAlmostEqual(regrade([old], 'T05')[0]['range_equity'], expected)
+        path = Path(self.dir) / 'river.csv'
+        with patch.object(self.store, 'decisions', return_value=[old]):
+            self.store.export_csv(path)
+        with path.open() as stream:
+            saved = next(csv.DictReader(stream))
+        self.assertAlmostEqual(float(saved['range_equity']), expected)
+        self.assertEqual(float(saved['recorded_range_equity']), .99)
+        self.assertEqual(old['range_equity'], .99)
+
     def test_regrading_export_and_delete(self):
         session, _ = record_session(self.store)
         decisions = self.store.decisions(session)

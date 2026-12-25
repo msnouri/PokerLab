@@ -245,7 +245,7 @@ def validate_job(job):
     return {k: v for k, v in bits.items()}, {k: v for k, v in cdf.items()}, eq_rows
 
 
-def validate(hands, workers, seed=47_000_000, equity_cap=4000):
+def validate(hands, workers, seed=47_000_000, equity_cap=4000, output=RESULTS):
     start = time.time()
     chunk = 250
     jobs = [(seed + k, min(chunk, hands - k * chunk), equity_cap // max(1, (hands + chunk - 1) // chunk) + 1)
@@ -296,8 +296,8 @@ def validate(hands, workers, seed=47_000_000, equity_cap=4000):
            'scope': 'Held-out simulated hands of the same policy population the model was fitted to. '
                     'Not evidence about human opponents.',
            **summary}
-    RESULTS.mkdir(exist_ok=True)
-    (RESULTS / 'validation.json').write_text(json.dumps(out, indent=2) + '\n')
+    output.mkdir(parents=True, exist_ok=True)
+    (output / 'validation.json').write_text(json.dumps(out, indent=2) + '\n')
     print(json.dumps(out, indent=2))
 
 
@@ -306,8 +306,14 @@ def main():
     parser.add_argument('stage', choices=('fit', 'validate'))
     parser.add_argument('--hands', type=int, default=60000)
     parser.add_argument('--workers', type=int, default=2)
+    parser.add_argument('--output', type=Path, help='Directory for validation.json')
     args = parser.parse_args()
-    (fit if args.stage == 'fit' else validate)(args.hands, args.workers)
+    if args.stage == 'fit':
+        if args.output:
+            parser.error('--output applies to validation only')
+        fit(args.hands, args.workers)
+    else:
+        validate(args.hands, args.workers, output=args.output or RESULTS)
 
 
 if __name__ == '__main__':

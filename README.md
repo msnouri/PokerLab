@@ -10,6 +10,8 @@
 
 # PokerLab
 
+**v1.1** · [Weighted river equity and corrected benchmarks](poker_lab/library_results/v1.1/README.md) · [Roadmap](docs/ROADMAP.md)
+
 **A research AI agent for testing and comparing poker strategies.** Explore
 heuristic, CFR-family and textbook-theory policies and networks that learned the
 game by playing, run reproducible benchmarks, and play against them in a desktop
@@ -103,6 +105,11 @@ test hands neither T08 nor T09 established an improvement over S55.
 [Methods, scope and results](research/OPPONENT_POPULATION.md). The JSON bot still
 defaults to S55, which needs no history or stacks.
 
+With one opponent on the river, PokerLab weights every legal holding by its
+estimated probability. Session review refreshes this value for saved hands
+without changing the original records.
+[See a decision that changed](poker_lab/library_results/v1.1/README.md).
+
 ## Vision Studio: read a table from pixels
 
 ![Vision Studio: actual reading, calibration, replay and diagnostics](docs/media/vision-tour.gif)
@@ -166,28 +173,16 @@ latency benchmarks. [Recording scripts and provenance](docs/VERIFICATION.md#read
   benchmark a pretrained DQN or CFR policy. The separate research study tests
   our own reduced CFR-family blueprints. **No general superiority claim is supported.**
 
-- Library policies were paired against S55 on 64,000 hands each across four
-  formats. Textbook rules alone (T01 to T04, which are Nash jam-or-fold solved
-  in this repository, solver opening frequencies by seat, minimum-defence play
-  with geometric sizing, and their combination) do not beat S55 six-max, and
-  the MDF policy loses about 98 bb/100 at 100 bb. Reading opponents does. T05,
-  which is S55 with its equity measured against estimated ranges, gains
-  24.6 ± 14.4 bb/100 six-max at 100 bb, and T07, its tuned version, gains
-  51.9 ± 19.2. [Results](poker_lab/library_results/README.md) ·
-  [sources](docs/STRATEGY_REFERENCES.md).
-- The opponent range model was fitted to 970,066 simulated decisions and
-  tested on 20,000 held-out hands. When the hero faces a bet, the error of its
-  equity estimate against the opponent's actual cards falls from 0.23 to 0.14,
-  and the estimate's 90 % ranges hold the actual hand 87 to 89 % of the time.
-  [Validation](poker_lab/range_results/README.md).
+- The [v1.1 cash benchmark](poker_lab/library_results/v1.1/README.md) covers
+  448,000 simulated hands across seven policies and four formats. Each
+  confidence interval uses 4,000 independent deals, with all seats averaged
+  per deal. The same page reports the T05 and T08 replay and tournament pilot.
+- The range model was fitted to 970,066 simulated decisions. Its validation
+  uses the same policy population. We kept [T07's original parameters](poker_lab/tuning_results/README.md)
+  fixed so that replays measure the effect of correcting the equity calculation.
 - In 2,000 six-player turbo sit and gos among strangers, T06 (ICM jam-or-fold)
   took 33.2 % of the prize pool, T10 23.5 % and S55 21.1 %. A fair share is
   16.7 %.
-- Automatic tuning runs successive halving over 14 S55 parameters with the
-  paired benchmark as the fitness function. The plain S55 search found nothing
-  that held up on held-out deals. The range-aware search found T07, which beat
-  T05 by 30.9 ± 20.4 bb/100 on 2,000 held-out deals.
-  [Runs](poker_lab/tuning_results/README.md).
 - All of these numbers are against this repository's own bots, and the range
   model was fitted to the same population. They show what reading opponents is
   worth when the model fits them, not how the policies fare against people.
@@ -289,6 +284,20 @@ observation and play as T06 without them. To add your own, see
 [Adding a strategy](docs/ADDING_A_STRATEGY.md).
 The JSON interface is neutral and requires mapping
 to a competition's actual SDK.
+
+## Verify the v1.1 evaluation
+
+From the repository root after installing the research requirements, run the
+following checks. Both read stored results without simulating new hands.
+
+```bash
+PYTHONPATH=poker_lab python -m pokerlab.library.benchmark --audit --output poker_lab/library_results/v1.1
+PYTHONPATH=poker_lab python -m pokerlab.research.river_replay --audit --output poker_lab/library_results/v1.1
+```
+
+See [v1.1 reproduction instructions](poker_lab/library_results/v1.1/README.md)
+for new runs. Historical training commands are in the [range model](poker_lab/range_results/README.md)
+and [tuning](poker_lab/tuning_results/README.md) notes.
 
 ## Reproduce the range model, tournament, tuning and network results
 
