@@ -137,12 +137,14 @@ class Store:
         rows = self.decisions(session)
         fields = ["session", "hand_no", "street", "position", "mode", "action", "amount", "coach", "coach_action",
                   "coach_amount", "verdict", "equity", "range_equity", "required", "icm_required", "pot_bb",
-                  "to_call_bb", "estimated_cost_bb"]
+                  "to_call_bb", "estimated_cost_bb", "recorded_range_equity"]
         with Path(path).open("w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             writer.writeheader()
             for row in rows:
-                writer.writerow({**row, "estimated_cost_bb": estimated_cost(row)})
+                current = refresh_river(row)
+                writer.writerow({**current, "estimated_cost_bb": estimated_cost(current),
+                                 "recorded_range_equity": row["range_equity"]})
         return len(rows)
 
 
@@ -201,6 +203,18 @@ def summary(sessions, hands, decisions):
             "prize_share": sum(s["prize"] or 0 for s in tours) / len(tours) if tours else None}
 
 
+def refresh_river(row, observation=None):
+    """Refresh legacy heads-up river equity in memory, preserving the original record."""
+    if row["street"] != 3 or row["range_equity"] is None:
+        return row
+    from .model import validate
+    from pokerlab.ranges import hero_equity
+    o = observation or validate(json.loads(row["observation"]))
+    if o.active != 2 or not o.history:
+        return row
+    return {**row, "range_equity": hero_equity(o)}
+
+
 def regrade(decisions, sid):
     """Grade stored decisions against another policy; the same variate (0.5) for every spot."""
     from .labmodel import grade, REGISTRY
@@ -214,6 +228,6 @@ def regrade(decisions, sid):
         if action == "call" and not o.to_call:
             action = "check"
         result = {"action": action, "raise_to": amount if action == "raise" else None}
-        out.append({**d, "coach": sid, "coach_action": action, "coach_amount": amount if action == "raise" else 0,
+        out.append({**refresh_river(d, o), "coach": sid, "coach_action": action, "coach_amount": amount if action == "raise" else 0,
                     "verdict": grade(d["action"], d["amount"], result)})
     return out

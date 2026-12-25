@@ -42,7 +42,10 @@ def main():
     parser.add_argument('--tournaments', type=int, default=2000)
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--speed', default='turbo')
+    parser.add_argument('--output', type=Path, default=OUT)
     args = parser.parse_args()
+    if args.tournaments < 2 or args.workers < 1:
+        parser.error('Need at least two tournaments and one worker')
     size = 100
     jobs = [(c, s, min(size, args.tournaments - s), args.speed) for c in CANDIDATES
             for s in range(0, args.tournaments, size)]
@@ -67,7 +70,8 @@ def main():
         out[c] = row
         print(c, row, flush=True)
     s = Structure(6, args.speed)
-    OUT.write_text(json.dumps({
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps({
         'schema_version': 1, 'tournaments': args.tournaments, 'seed': SEED,
         'structure': {'players': 6, 'speed': args.speed, 'hands_per_level': s.hands_per_level,
                       'starting_chips': s.start, 'payouts': s.payouts},

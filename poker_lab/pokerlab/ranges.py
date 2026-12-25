@@ -258,16 +258,36 @@ def _seed(*parts):
     return value
 
 
+def _river_equity(hole, board, weights):
+    """Exact showdown share against one range, conditioned on all seven known cards."""
+    # eval7.py_hand_vs_range_exact ignores weights. Use only its hand ranker.
+    w = np.asarray(weights, dtype=float)
+    if w.shape != (len(COMBOS),) or not np.isfinite(w).all() or (w < 0).any():
+        raise ValueError('Expected 1326 finite nonnegative combo weights')
+    live = np.flatnonzero((w > 0) & ~dead_mask(tuple(hole) + tuple(board)))
+    if not live.size:
+        raise ValueError('River range has no compatible positive-weight hands')
+    cards = [ECARDS[c] for c in board]
+    hero = eval7.evaluate([ECARDS[c] for c in hole] + cards)
+    ranks = np.fromiter((eval7.evaluate([*COMBO_CARDS[k], *cards]) for k in live),
+                        dtype=np.int64, count=live.size)
+    mass = w[live]
+    mass /= mass.max()
+    return float((mass[ranks < hero].sum() + .5 * mass[ranks == hero].sum()) / mass.sum())
+
+
 def equity_vs(hole, board, ranges, iterations=1200, seed=0):
     """Hero equity against one weighted range per opponent (ties share the pot).
 
-    Heads-up on the river is exact (eval7 enumerates the weighted range).
+    Heads-up on the river sums every legal combo with its original weight.
     Before the river, eval7's fast sampler is used, but it treats every entry
     of a range as equally likely, so the weights are first turned into 1500
     combos drawn in proportion to them. Multiway uses a seeded sampler written
     here, which is slower, so it runs fewer samples. All of it is seeded, so
     the same inputs give the same answer.
     """
+    if len(board) == 5 and len(ranges) == 1:
+        return _river_equity(hole, board, ranges[0])
     hand = [ECARDS[c] for c in hole]
     cards = [ECARDS[c] for c in board]
     ranges = [w for w in ranges if w.sum() > 0]
@@ -276,13 +296,10 @@ def equity_vs(hole, board, ranges, iterations=1200, seed=0):
     if len(ranges) == 1:
         w = ranges[0]
         idx = np.flatnonzero(w > w.max() * 1e-4)
-        weighted = [(COMBO_CARDS[k], float(w[k])) for k in idx]
-        if len(board) == 5:
-            return float(eval7.py_hand_vs_range_exact(hand, weighted, cards))
         rng = np.random.default_rng(seed)
         drawn = rng.choice(len(idx), size=1500, p=w[idx] / w[idx].sum())
         xorshift_rand.seed(seed % 2_000_000_000 + 1)
-        return float(eval7.py_hand_vs_range_monte_carlo(hand, [(weighted[k][0], 1.) for k in drawn], cards,
+        return float(eval7.py_hand_vs_range_monte_carlo(hand, [(COMBO_CARDS[k], 1.) for k in idx[drawn]], cards,
                                                        iterations * 4))
     return _monte_carlo(tuple(hole), tuple(board), ranges, max(200, iterations // 2), seed)
 

@@ -10,6 +10,7 @@ LAB = Path(__file__).resolve().parents[1] / "poker_lab"
 if str(LAB) not in sys.path:
     sys.path.insert(0, str(LAB))
 
+from pokerlab import __version__ as POKERLAB_VERSION
 from pokerlab.agent import Agent, Observation, CARD_TEXT, equity
 from pokerlab.strategies import selectable_strategies
 

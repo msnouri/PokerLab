@@ -1,5 +1,8 @@
 # Library policies against S55
 
+> **Historical results before v1.1.** Cash intervals counted seat rotations separately, and river equity dropped range weights.
+> See the [corrected evaluation](v1.1/README.md). Use commit `bb0c46c` for the original code.
+
 ## Cash games
 
 `python -m pokerlab.library.benchmark --deals 4000 --workers 2` (seeded;

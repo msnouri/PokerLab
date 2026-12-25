@@ -7,6 +7,8 @@ from PyInstaller.utils.hooks import collect_submodules
 ROOT = Path(SPECPATH).parent
 sys.path.insert(0, str(ROOT / 'poker_lab'))
 
+from pokerlab import __version__
+
 datas = [
     (str(ROOT / 'desktop' / 'qml'), 'desktop/qml'),
     (str(ROOT / 'desktop' / 'assets'), 'desktop/assets'),
@@ -37,7 +39,7 @@ coll = COLLECT(exe, a.binaries, a.datas, name='PokerLab')
 if sys.platform == 'darwin':
     app = BUNDLE(coll, name='PokerLab.app', bundle_identifier='io.github.msnouri.pokerlab',
                  info_plist={
-                     'CFBundleShortVersionString': '0.2.0',
+                     'CFBundleShortVersionString': __version__,
                      'NSHighResolutionCapable': True,
                      'LSMinimumSystemVersion': '13.0',
                      'NSScreenCaptureUsageDescription':

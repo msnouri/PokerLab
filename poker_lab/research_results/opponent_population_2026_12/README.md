@@ -1,5 +1,8 @@
 # SLME / Predictive Double Oracle: retained December 7, 2026 experiment
 
+> **Historical results before v1.1.** This archive retains the pre-fix T05 and T08 results.
+> See the [corrected evaluation](../../library_results/v1.1/README.md). Use commit `bb0c46c` for the original code.
+
 **Neither experimental policy established an improvement after the twelve planned paired tests were corrected. S55 remains the default.** The learned finite-game admission solver was slower than classical DO. These are our independent local results, not the authors’ reported benchmarks.
 
 [Algorithms, primary sources, limitations and reproduction](../../../research/OPPONENT_POPULATION.md) · [LaTeX report](../../../research/opponent_population_report.tex) · [PDF](../../../research/opponent_population_report.pdf)

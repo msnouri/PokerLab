@@ -1,5 +1,8 @@
 # Automatic tuning runs
 
+> **Historical results before v1.1.** T07 retains these original parameters. Its training used the earlier river calculation.
+> See the [corrected evaluation](../library_results/v1.1/README.md). Use commit `bb0c46c` for the original code.
+
 `pokerlab/tuning.py` searches fourteen numeric parameters of a heuristic
 strategy (opening range, value threshold, bet size, bluff and continuation-bet
 frequencies and so on, with bounds set by `SPACE` in the module). The paired

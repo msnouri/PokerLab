@@ -5,7 +5,7 @@ import unittest
 import eval7
 import numpy as np
 
-from pokerlab.agent import CARD_TEXT, ECARDS, Observation, equity
+from pokerlab.agent import Agent, CARD_TEXT, ECARDS, Observation, equity
 from pokerlab.engine import play_hand
 from pokerlab.ranges import (ASSET, CLASS_COMBOS, COMBOS, COMBO_CARDS, CARD_INDEX, POST_ACTIONS, PRE_ACTIONS,
                              board_features, class_index, class_name, class_weights, dead_mask, equity_vs, estimate,
@@ -98,7 +98,50 @@ class EquityTests(unittest.TestCase):
         self.assertAlmostEqual(equity_vs(hole, board, [w], 1200, 3), truth, delta=.03)
         river = board + ('3d',)
         w5 = estimate(OPEN, 6, 20, hole + river, river, [5])[5]
-        self.assertAlmostEqual(equity_vs(hole, river, [w5]), exact(hole, river, w5), delta=.005)
+        self.assertAlmostEqual(equity_vs(hole, river, [w5]), exact(hole, river, w5), places=12)
+
+    def test_river_preserves_skew_ties_blockers_and_small_weights(self):
+        hole, board = ('Kh', 'Jh'), ('Kd', '7c', '2s', '9h', '3d')
+        def index(a, b):
+            return COMBOS.index(tuple(sorted((CARD_INDEX[a], CARD_INDEX[b]))))
+        w = np.zeros(1326)
+        win, loss, tie = index('Qs', 'Qc'), index('Ac', 'As'), index('Kc', 'Jc')
+        w[win], w[loss], w[tie] = 9., 1., 2.
+        w[index('Kd', 'Qs')] = w[index('Jh', 'Ad')] = 10000.
+        before = w.copy()
+        self.assertAlmostEqual(equity_vs(hole, board, [w]), 10 / 12, places=14)
+        np.testing.assert_array_equal(w, before)
+        w[loss], w[win] = 9., 1.
+        self.assertAlmostEqual(equity_vs(hole, board, [7*w], seed=42), 2 / 12, places=14)
+        w[loss], w[tie], w[win] = 1., 0., 1e-6
+        self.assertAlmostEqual(equity_vs(hole, board, [w]), 1 / 1000001, places=14)
+
+    def test_invalid_or_blocked_river_ranges_are_rejected(self):
+        hole, board = ('Kh', 'Jh'), ('Kd', '7c', '2s', '9h', '3d')
+        for w in (np.zeros(1326), dead_mask(hole + board).astype(float), np.ones(1325),
+                  np.full(1326, np.nan), np.full(1326, np.inf), -np.ones(1326)):
+            with self.assertRaises(ValueError):
+                equity_vs(hole, board, [w])
+
+    def test_calibration_hand_99_before_the_final_call(self):
+        # Only the public prefix and hero's cards. No opponent cards or future action.
+        history = ((1, 0, 'raise', 49, 10, 30, 0, 1990, 2), (0, 0, 'call', 29, 29, 69, 1, 1980, 2),
+                   (0, 1, 'check', 0, 0, 98, 0, 1951, 2), (1, 1, 'check', 0, 0, 98, 0, 1951, 2),
+                   (0, 2, 'raise', 67, 0, 98, 0, 1951, 2), (1, 2, 'call', 67, 67, 165, 1, 1951, 2),
+                   (0, 3, 'check', 0, 0, 232, 0, 1884, 2), (1, 3, 'raise', 150, 0, 232, 0, 1884, 2))
+        o = Observation(('As', '4s'), ('9d', 'Ad', 'Kd', 'Th', 'Qc'), 0, 2, 2, 1884,
+                        20, 382, 150, 0, 300, 1884, 0., 1, False, True, history=history)
+        self.assertAlmostEqual(hero_equity(o), .244517231731513, places=12)
+        self.assertLess(hero_equity(o), 150 / 532)
+        registry = {s.id: s for s in selectable_strategies()}
+        for policy in ('T05', 'T06', 'T07'):
+            self.assertEqual(Agent(registry[policy]).decide(o), ('fold', 0))
+        from pokerlab.research.style_ranges import library, profile
+        posterior, _ = library().posterior(dict(history=history, board=o.board,
+                                              known=o.hole + o.board, opponent=1), profile()['weights'])
+        agent = Agent(registry['T08'])
+        agent.decide(o)
+        self.assertAlmostEqual(agent.last_details['range_equity'], exact(o.hole, o.board, posterior), places=12)
 
     def test_multiway_sampler_is_seeded_and_sane(self):
         hole, board = ('As', 'Ad'), ('Kd', '7c', '2s')
