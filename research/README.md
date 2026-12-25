@@ -142,7 +142,7 @@ PYTHONPATH=poker_lab python -m pokerlab.bot --strategy R06 < observations.jsonl
 
 The original `all_strategies()` and original experiment retain exactly 80
 heuristic candidates. `selectable_strategies()` exposes those, R01–R06 and the
-nine library policies T01–T09 (95 in total) to the GUI and JSON bot. No existing experiment output or historical report is overwritten.
+twelve library policies T01–T12 (98 in total) to the GUI and JSON bot. No existing experiment output or historical report is overwritten.
 
 ## Citation snapshot
 

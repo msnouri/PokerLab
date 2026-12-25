@@ -1,0 +1,415 @@
+{
+  "schema_version": 1,
+  "hands_per_session": 300,
+  "sessions": 1200,
+  "depth_bb": 100,
+  "players": 6,
+  "sessions_random_lineups": {
+    "S55": {
+      "bb_per_100": 40.7,
+      "ci95": 5.0,
+      "by_block_of_50": [
+        45.3,
+        40.3,
+        40.2,
+        30.1,
+        43.9,
+        44.1
+      ]
+    },
+    "T10 without records": {
+      "bb_per_100": 41.1,
+      "ci95": 3.8,
+      "by_block_of_50": [
+        39.4,
+        39.8,
+        47.7,
+        42.5,
+        36.4,
+        40.7
+      ]
+    },
+    "T10": {
+      "bb_per_100": 116.4,
+      "ci95": 5.4,
+      "by_block_of_50": [
+        68.9,
+        99.8,
+        123.6,
+        132.8,
+        127.8,
+        145.7
+      ],
+      "paired_vs_no_records": 75.4,
+      "paired_ci95": 4.2
+    },
+    "T11": {
+      "bb_per_100": 635.4,
+      "ci95": 12.9,
+      "by_block_of_50": [
+        620.6,
+        623.8,
+        646.6,
+        631.6,
+        630.1,
+        659.4
+      ]
+    },
+    "T12": {
+      "bb_per_100": 31.5,
+      "ci95": 3.9,
+      "by_block_of_50": [
+        26.8,
+        30.2,
+        38.5,
+        32.0,
+        26.8,
+        34.7
+      ]
+    }
+  },
+  "sessions_five_T12": {
+    "S55": {
+      "bb_per_100": -17.5,
+      "ci95": 4.8,
+      "by_block_of_50": [
+        -11.7,
+        -17.1,
+        -11.3,
+        -18.8,
+        -26.8,
+        -19.1
+      ]
+    },
+    "T10 without records": {
+      "bb_per_100": 12.3,
+      "ci95": 4.2,
+      "by_block_of_50": [
+        12.1,
+        15.5,
+        8.9,
+        18.0,
+        2.8,
+        16.5
+      ]
+    },
+    "T10": {
+      "bb_per_100": 25.7,
+      "ci95": 4.4,
+      "by_block_of_50": [
+        18.9,
+        27.1,
+        17.0,
+        34.8,
+        23.3,
+        33.3
+      ],
+      "paired_vs_no_records": 13.5,
+      "paired_ci95": 2.5
+    },
+    "T11": {
+      "bb_per_100": -21.7,
+      "ci95": 8.8,
+      "by_block_of_50": [
+        -74.7,
+        -32.3,
+        -17.1,
+        -4.5,
+        4.4,
+        -5.9
+      ]
+    },
+    "T12": {
+      "bb_per_100": -1.7,
+      "ci95": 4.5,
+      "by_block_of_50": [
+        -2.1,
+        1.2,
+        -7.6,
+        3.1,
+        -8.8,
+        4.0
+      ]
+    }
+  },
+  "S55_against_five": {
+    "S55": {
+      "bb_per_100": -0.5,
+      "ci95": 5.6
+    },
+    "T10": {
+      "bb_per_100": -113.8,
+      "ci95": 5.6
+    },
+    "T11": {
+      "bb_per_100": -114.6,
+      "ci95": 5.6
+    },
+    "T12": {
+      "bb_per_100": -16.5,
+      "ci95": 4.8
+    }
+  },
+  "sit_and_gos_random_lineups": {
+    "S55": {
+      "prize_share": 0.173,
+      "ci95": 0.003
+    },
+    "T10 without records": {
+      "prize_share": 0.223,
+      "ci95": 0.004
+    },
+    "T10": {
+      "prize_share": 0.348,
+      "ci95": 0.004
+    },
+    "T11": {
+      "prize_share": 0.461,
+      "ci95": 0.004
+    },
+    "T12": {
+      "prize_share": 0.22,
+      "ci95": 0.004
+    }
+  },
+  "calibration_five_T12": {
+    "decisions": 400000,
+    "by_street": [
+      {
+        "street": "preflop",
+        "said": 0.73,
+        "won": 0.53
+      },
+      {
+        "street": "flop",
+        "said": 4.84,
+        "won": 4.56
+      },
+      {
+        "street": "turn",
+        "said": 6.02,
+        "won": 5.44
+      },
+      {
+        "street": "river",
+        "said": 6.76,
+        "won": 6.46
+      }
+    ],
+    "by_predicted_value": [
+      {
+        "bb": [
+          0,
+          0.5
+        ],
+        "decisions": 76916,
+        "said": 0.2,
+        "won": -0.1,
+        "ci95": 0.1
+      },
+      {
+        "bb": [
+          0.5,
+          2
+        ],
+        "decisions": 55544,
+        "said": 1.06,
+        "won": 0.74,
+        "ci95": 0.14
+      },
+      {
+        "bb": [
+          2,
+          5
+        ],
+        "decisions": 31039,
+        "said": 3.16,
+        "won": 2.55,
+        "ci95": 0.24
+      },
+      {
+        "bb": [
+          5,
+          10
+        ],
+        "decisions": 13982,
+        "said": 7.08,
+        "won": 6.0,
+        "ci95": 0.51
+      },
+      {
+        "bb": [
+          10,
+          20
+        ],
+        "decisions": 9187,
+        "said": 14.1,
+        "won": 12.42,
+        "ci95": 0.78
+      },
+      {
+        "bb": [
+          20,
+          200
+        ],
+        "decisions": 9324,
+        "said": 43.57,
+        "won": 42.5,
+        "ci95": 1.16
+      }
+    ]
+  },
+  "exploitability_heads_up": {
+    "S55": {
+      "100bb": {
+        "loses_at_least_bb_per_100": 584.2,
+        "ci95": 5.0
+      },
+      "12bb": {
+        "loses_at_least_bb_per_100": 169.7,
+        "ci95": 0.6
+      }
+    },
+    "T10": {
+      "100bb": {
+        "loses_at_least_bb_per_100": 217.9,
+        "ci95": 4.5
+      },
+      "12bb": {
+        "loses_at_least_bb_per_100": 49.8,
+        "ci95": 0.9
+      }
+    },
+    "T11": {
+      "100bb": {
+        "loses_at_least_bb_per_100": 1649.9,
+        "ci95": 7.3
+      },
+      "12bb": {
+        "loses_at_least_bb_per_100": 150.7,
+        "ci95": 1.1
+      }
+    },
+    "T12": {
+      "100bb": {
+        "loses_at_least_bb_per_100": 479.8,
+        "ci95": 6.7
+      },
+      "12bb": {
+        "loses_at_least_bb_per_100": 50.9,
+        "ci95": 1.0
+      }
+    }
+  },
+  "exploitability_by_margin_100bb": {
+    "none, always the best action": {
+      "loses_at_least_bb_per_100": 1617.1,
+      "ci95": 10.3
+    },
+    "0.1": {
+      "loses_at_least_bb_per_100": 349.8,
+      "ci95": 5.1
+    },
+    "0.3, T10": {
+      "loses_at_least_bb_per_100": 217.9,
+      "ci95": 4.5
+    },
+    "no values, T12": {
+      "loses_at_least_bb_per_100": 479.8,
+      "ci95": 6.7
+    }
+  },
+  "opening_ranges_100bb": {
+    "UTG": {
+      "T10": {
+        "raise": 0.099,
+        "limp": 0.048,
+        "fold": 0.853
+      },
+      "T11": {
+        "raise": 0.0,
+        "limp": 1.0,
+        "fold": 0.0
+      },
+      "T12": {
+        "raise": 0.101,
+        "limp": 0.045,
+        "fold": 0.854
+      },
+      "published_solver_raise": 0.172
+    },
+    "HJ": {
+      "T10": {
+        "raise": 0.097,
+        "limp": 0.071,
+        "fold": 0.833
+      },
+      "T11": {
+        "raise": 0.0,
+        "limp": 1.0,
+        "fold": 0.0
+      },
+      "T12": {
+        "raise": 0.097,
+        "limp": 0.071,
+        "fold": 0.833
+      },
+      "published_solver_raise": 0.229
+    },
+    "CO": {
+      "T10": {
+        "raise": 0.205,
+        "limp": 0.156,
+        "fold": 0.639
+      },
+      "T11": {
+        "raise": 0.0,
+        "limp": 1.0,
+        "fold": 0.0
+      },
+      "T12": {
+        "raise": 0.207,
+        "limp": 0.156,
+        "fold": 0.637
+      },
+      "published_solver_raise": 0.281
+    },
+    "BTN": {
+      "T10": {
+        "raise": 0.441,
+        "limp": 0.113,
+        "fold": 0.446
+      },
+      "T11": {
+        "raise": 0.005,
+        "limp": 0.995,
+        "fold": 0.0
+      },
+      "T12": {
+        "raise": 0.44,
+        "limp": 0.114,
+        "fold": 0.446
+      },
+      "published_solver_raise": 0.433
+    },
+    "SB": {
+      "T10": {
+        "raise": 0.104,
+        "limp": 0.361,
+        "fold": 0.535
+      },
+      "T11": {
+        "raise": 0.0,
+        "limp": 1.0,
+        "fold": 0.0
+      },
+      "T12": {
+        "raise": 0.103,
+        "limp": 0.362,
+        "fold": 0.534
+      },
+      "published_solver_raise": null
+    }
+  },
+  "scope": "Simulated chips against this repository's bots and against T12. Exploitability figures are lower bounds. Nothing here is evidence about human or real-money play."
+}

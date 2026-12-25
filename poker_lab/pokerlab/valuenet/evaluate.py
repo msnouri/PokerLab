@@ -1,0 +1,211 @@
+"""Checks on the value network that the paired library benchmark does not cover.
+
+    python -m pokerlab.valuenet.evaluate          # library_results/value_network.json
+
+- sessions: 300-hand sessions against randomly drawn line-ups, with and without
+  the record of earlier hands, to see what the records are worth;
+- tough table: the same policies against five copies of T12, and S55 against
+  five copies of each;
+- calibration: what T10 says its action is worth against what that action won,
+  with T12 in the other seats and playing the rest of the hand;
+- exploitability: what a network trained only against each policy wins from it
+  heads-up, a lower bound (respond.py), and the same for T10 with other margins.
+  Two networks are trained each time and the better one counts;
+- opening ranges: how often T10 and T12 open from each seat, next to the
+  published solver frequencies that T02 uses.
+
+The hands are played in sim.c. tests/test_valuenet.py checks it against
+PokerKit, the Python policies and the Python features.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import multiprocessing
+import os
+from pathlib import Path
+import random
+
+import numpy as np
+
+from ..agent import Observation
+from ..library.learned import preflop_choices, preflop_mix
+from ..library.positional import open_frequency
+from ..ranges import class_name
+from ..strategies import selectable_strategies
+from . import native
+from .net import DEEP, network
+from .respond import respond
+from .tour import PAY
+from .train import opponents
+
+OUT = Path(__file__).resolve().parents[2] / 'library_results' / 'value_network.json'
+BLOCK = 50
+
+
+def players():
+    """Native versions of the policies compared here, by id."""
+    registry = {s.id: s for s in selectable_strategies()}
+    net = {name: native.NativeNet(network(name).w, fold=name == 'balanced.npz')
+           for name in ('weights.npz', 'exploiter.npz', 'balanced.npz')}
+    return {'S55': native.policy(registry['S55']), 'T10': native.net_policy(net['weights.npz'], base=net['balanced.npz']),
+            'T11': native.net_policy(net['exploiter.npz'], soft=True), 'T12': native.average_policy(net['balanced.npz'])}
+
+
+def with_margin(margin):
+    """T10 as it plays among strangers, leaving T12's mix for smaller or larger gains. None: always the best action."""
+    net, mix = native.NativeNet(network('weights.npz').w), native.NativeNet(network('balanced.npz').w, fold=True)
+    return native.net_policy(net) if margin is None else native.net_policy(net, base=mix, margins=(margin, margin))
+
+
+def exploiter(job):
+    """What one network wins after training against one policy. Runs in a process of its own."""
+    name, depth, seed, rounds = job
+    policy = players()[name] if isinstance(name, str) else with_margin(name[0])
+    return job, respond(policy, depth, rounds, seed=seed, workers=1)
+
+
+def exploitability(rounds, processes=2):
+    """By policy and depth, what the better of two exploiters wins heads-up. (margin,) stands for `with_margin`."""
+    who = [(name, depth) for name in ('T10', 'T12', 'S55', 'T11') for depth in (100, 12)] + [((None,), 100), ((.1,), 100)]
+    os.environ.update(OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')  # one core for each process
+    best = {}
+    with multiprocessing.get_context('spawn').Pool(processes) as pool:
+        for (name, depth, seed, _), result in pool.imap_unordered(
+                exploiter, [(*spot, seed, rounds) for spot in who for seed in (1, 2)]):
+            print('exploiter', seed, 'against', name, depth, tuple(round(v, 1) for v in result), flush=True)
+            best[name, depth] = max(best.get((name, depth), result), result)
+    return {spot: {'loses_at_least_bb_per_100': round(won, 1), 'ci95': round(ci, 1)} for spot, (won, ci) in best.items()}
+
+
+def interval(per_session):
+    return round(float(1.96 * per_session.std(ddof=1) / len(per_session) ** .5), 1)
+
+
+def play(hero, lineups, seed, reads=True, hands=300, depth=100, workers=2):
+    """Big blinds per 100 hands for every hand of one session per line-up, on six-max tables."""
+    with ThreadPoolExecutor(workers) as threads:
+        parts = threads.map(lambda k: native.sessions(hero, lineups[k::workers], 6, depth, hands, reads, seed + k),
+                            range(workers))
+        return np.concatenate(list(parts)) * 100
+
+
+def sessions(lineups, seed):
+    """Every policy plays the same deals against the same line-ups."""
+    policy = players()
+    out, base = {}, None
+    for name, who, reads in (('S55', 'S55', False), ('T10 without records', 'T10', False), ('T10', 'T10', True),
+                             ('T11', 'T11', True), ('T12', 'T12', True)):
+        net = play(policy[who], lineups, seed, reads)
+        per = net.mean(1)
+        row = {'bb_per_100': round(float(per.mean()), 1), 'ci95': interval(per),
+               'by_block_of_50': [round(float(net[:, k:k + BLOCK].mean()), 1) for k in range(0, net.shape[1], BLOCK)]}
+        if name == 'T10 without records':
+            base = per
+        elif name == 'T10':
+            row.update(paired_vs_no_records=round(float((per - base).mean()), 1), paired_ci95=interval(per - base))
+        out[name] = row
+        print(name, row, flush=True)
+    return out
+
+
+def tournaments(pool, count=20_000, seed=35_000_001):
+    """Share of the prize pool in six-player turbo sit and gos against random line-ups. An even share is one sixth."""
+    net = {name: native.NativeNet(network(name).w, fold=True)
+           for name in ('tournament.npz', 'exploiter_prizes.npz', 'balanced_prizes.npz')}
+    policy = {'S55': players()['S55'], 'T10': native.net_policy(net['tournament.npz'], base=net['balanced_prizes.npz']),
+              'T11': native.net_policy(net['exploiter_prizes.npz'], soft=True),
+              'T12': native.average_policy(net['balanced_prizes.npz'])}
+    out = {}
+    for name, who, reads in (('S55', 'S55', False), ('T10 without records', 'T10', False), ('T10', 'T10', True),
+                             ('T11', 'T11', True), ('T12', 'T12', True)):
+        share = native.sng_play(policy[who], pool, 6, 'turbo', count, seed, PAY, use_reads=reads)[0]
+        out[name] = {'prize_share': round(float(share.mean()), 3), 'ci95': round(float(1.96 * share.std() / count ** .5), 3)}
+        print('sit and gos', name, out[name], flush=True)
+    return out
+
+
+def calibration(count=400_000, seed=33_000_001, workers=2):
+    """Predicted and realized worth of T10's choices, in big blinds, at 100 bb with five T12 at the table."""
+    policy, net = players(), network('weights.npz')
+    field = native.array([policy['T12']])
+    cfg = native.Config(max_session=1, max_warm=0, explore=0., hu_share=0., short_share=0., equal_share=1.,
+                        tough_share=1., soft_share=0., keep_preflop=1., anonymous=1., fixed_players=6, fixed_depth=100)
+    with ThreadPoolExecutor(workers) as threads:
+        parts = list(threads.map(lambda k: native.generate(policy['T10'], field, field, cfg, seed + k, count // workers),
+                                 range(workers)))
+    x, cls, mask, y, info = (np.concatenate([p[i] for p in parts]) for i in range(5))
+    q = np.concatenate([net.values(x[k:k + 50_000].astype(np.float32), cls[k:k + 50_000]) for k in range(0, len(x), 50_000)])
+    legal = (mask[:, None] >> np.arange(native.NACT)) & 1
+    legal[:, 6:8] = 0  # T10 does not raise more than the pot, except all-in for a few times the pot
+    legal[x[:, 27] > np.log1p(DEEP) / 3, 8] = 0
+    best = np.where(legal, q, -np.inf).argmax(1)
+    rows, unit = np.arange(len(x)), info[:, 0]
+    said, won = q[rows, best] * unit, y[rows, best] * unit
+    out = {'decisions': len(x), 'by_street': [], 'by_predicted_value': []}
+    for street, name in enumerate(('preflop', 'flop', 'turn', 'river')):
+        k = info[:, 1] == street
+        out['by_street'].append({'street': name, 'said': round(float(said[k].mean()), 2), 'won': round(float(won[k].mean()), 2)})
+    for low, high in ((0, .5), (.5, 2), (2, 5), (5, 10), (10, 20), (20, 200)):
+        k = (best > 0) & (said >= low) & (said < high)
+        out['by_predicted_value'].append({'bb': [low, high], 'decisions': int(k.sum()), 'said': round(float(said[k].mean()), 2),
+                                          'won': round(float(won[k].mean()), 2),
+                                          'ci95': round(float(1.96 * won[k].std() / k.sum() ** .5), 2)})
+    for row in out['by_street'] + out['by_predicted_value']:
+        print(row, flush=True)
+    return out
+
+
+def opening_spot(seat, depth=100, bb=20):
+    """The decision at a six-max seat when everyone in front of it has folded."""
+    acted = (2, 3, 4, 5, 0, 1)[:(seat - 2) % 6]
+    bets = (bb // 2, bb, 0, 0, 0, 0)
+    stacks = tuple(depth * bb - b for b in bets)
+    history = tuple((s, 0, 'fold', 0, bb - bets[s], 30, 0, stacks[s], 6 - k) for k, s in enumerate(acted))
+    return Observation(('As', 'Kd'), (), seat, 6, 6 - len(acted), stacks[seat], bb, 30, bb - bets[seat], bets[seat],
+                       2 * bb, depth * bb, seat / 5, 0, False, False, history=history, stacks=stacks, bets=bets)
+
+
+def opening_range(sid, seat):
+    """Shares of all hands that T10, T11 or T12 raises, limps and folds there."""
+    o = opening_spot(seat)
+    combos = np.array([6 if len(name) == 2 else 4 if name[2] == 's' else 12 for name in map(class_name, range(169))]) / 1326
+    p = combos @ (preflop_mix(o) if sid == 'T12' else preflop_choices(o, sid == 'T11')[2])
+    return {'raise': round(float(p[2:].sum()), 3), 'limp': round(float(p[1]), 3), 'fold': round(float(p[0]), 3)}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--sessions', type=int, default=1200)
+    parser.add_argument('--rounds', type=int, default=16, help='training rounds of each exploiter')
+    parser.add_argument('--out', default=str(OUT))
+    args = parser.parse_args()
+    rng = random.Random(41)
+    pool = opponents(seed=9_001, count=400)  # other random styles than the training field
+    result = {'schema_version': 1, 'hands_per_session': 300, 'sessions': args.sessions, 'depth_bb': 100, 'players': 6}
+    result['sessions_random_lineups'] = sessions([rng.sample(pool, 5) for _ in range(args.sessions)], 31_000_001)
+    result['sessions_five_T12'] = sessions([[players()['T12']] * 5] * (args.sessions // 2), 32_000_001)
+    policy, result['S55_against_five'] = players(), {}
+    for name, rival in policy.items():  # everybody has a record of S55, and T10 and T11 use it
+        won = play(policy['S55'], [[rival] * 5] * (args.sessions // 2), 34_000_001).mean(1)
+        result['S55_against_five'][name] = {'bb_per_100': round(float(won.mean()), 1), 'ci95': interval(won)}
+        print('S55 against five', name, result['S55_against_five'][name], flush=True)
+    result['sit_and_gos_random_lineups'] = tournaments(pool)
+    result['calibration_five_T12'] = calibration()
+    lost = exploitability(args.rounds)
+    result['exploitability_heads_up'] = {name: {f'{depth}bb': lost[name, depth] for depth in (100, 12)}
+                                         for name in ('S55', 'T10', 'T11', 'T12')}
+    result['exploitability_by_margin_100bb'] = {'none, always the best action': lost[(None,), 100], '0.1': lost[(.1,), 100],
+                                                '0.3, T10': lost['T10', 100], 'no values, T12': lost['T12', 100]}
+    result['opening_ranges_100bb'] = {
+        name: {**{sid: opening_range(sid, seat) for sid in ('T10', 'T11', 'T12')},
+               'published_solver_raise': open_frequency(seat, 6) if seat else None}
+        for name, seat in (('UTG', 2), ('HJ', 3), ('CO', 4), ('BTN', 5), ('SB', 0))}
+    for row in result['opening_ranges_100bb'].items():
+        print(*row)
+    result['scope'] = ('Simulated chips against this repository\'s bots and against T12. '
+                       'Exploitability figures are lower bounds. Nothing here is evidence about human or real-money play.')
+    Path(args.out).write_text(json.dumps(result, indent=2) + '\n')
+
+
+if __name__ == '__main__':
+    main()

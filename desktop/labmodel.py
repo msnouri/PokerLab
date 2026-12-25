@@ -19,6 +19,8 @@ from pokerlab.custom import load_custom
 from pokerlab.library.positions import position_name
 from pokerlab.ranges import class_name, class_weights, equity_vs, hero_equity, range_width, ranges_for, _seed
 from pokerlab.tournament import LEVELS, SPEEDS, Structure, call_check, icm
+from pokerlab.library.learned import preflop_choices, preflop_mix, share_of, usable
+from pokerlab.valuenet.features import READS
 
 RANKS = "AKQJT98765432"
 STREETS = ("Preflop", "Flop", "Turn", "River")
@@ -36,6 +38,7 @@ PRESETS = {
     "Loose and aggressive": ("S18", "S20", "S58", "S15", "S43"),
     "Callers and bluff-catchers": ("S23", "S28", "S33", "S38", "S48"),
     "Five copies of S55": ("S55",) * 5,
+    "Five copies of T10, the hardest table": ("T10",) * 5,
 }
 NAMES = ("Atlas", "Cedar", "Orion", "Aspen", "Nova", "River", "Juno", "Sage", "Reed", "Wren", "Lark", "Onyx")
 BB = 20
@@ -67,10 +70,15 @@ def ordered_ids():
     return sorted(REGISTRY, key=lambda k: ("STRU".index(k[0]), k))
 
 
+def exploits(sid):
+    """True for T11, whose values count on weak opponents, False for T10, None for policies without values."""
+    return {"ValueNetwork": False, "SoftTableNetwork": True}.get(REGISTRY[sid].policy)
+
+
 def is_slow(sid):
     """Policies whose decisions need range estimates; their grids fill in row by row."""
     s = REGISTRY[sid]
-    return bool(s.ranges or s.policy in ("RangeAwareS55", "IcmJamFold", "TunedRangeAware"))
+    return bool(s.ranges or s.policy in ("RangeAwareS55", "IcmJamFold", "TunedRangeAware", "SLMERanges"))
 
 
 def hud_numbers(c):
@@ -133,7 +141,7 @@ class LabTable:
         self.rebuys = 0
         self.over = False
         self.results = []          # hero net in big blinds, one entry per finished hand
-        self.hud = {p: Counter() for p in range(1, players)}
+        self.hud = {p: Counter() for p in range(players)}
         self.new_hand()
 
     # ----- seats ----------------------------------------------------------
@@ -241,6 +249,7 @@ class LabTable:
             tournament=self.structure is not None, remaining=self.n, heads_up_in_position=in_position,
             history=tuple(self.public), stacks=tuple(s.stacks), bets=tuple(s.bets),
             hand_id=f'lab-{self.public_session_id}-{self.hand_no}',
+            reads=tuple(tuple(self.hud[self.player_at(k)][name] for name in READS) for k in range(self.n)),
             payouts=self.payouts()[:self.n])
 
     def _act(self, i, action, amount=0):
@@ -332,7 +341,7 @@ class LabTable:
         return [seat not in folded for seat in range(self.n)]
 
     def _count_stats(self):
-        """Update the opponents' running statistics from this hand's public actions."""
+        """Update every player's running statistics from this hand's public actions."""
         live = self.contenders()
         showdown = sum(live) >= 2
         reached = max([r[1] for r in self.public] + [0])
@@ -340,10 +349,7 @@ class LabTable:
         preflop_raisers = [r[0] for r in self.public if r[1] == 0 and r[2] in ("raise", "allin")]
         aggressor = preflop_raisers[-1] if preflop_raisers else None
         for seat in range(self.n):
-            player = self.player_at(seat)
-            if player == 0:
-                continue
-            c = self.hud[player]
+            c = self.hud[self.player_at(seat)]
             mine = [r for r in self.public if r[0] == seat]
             pre = [r for r in mine if r[1] == 0]
             c["hands"] += 1
@@ -372,6 +378,7 @@ class LabTable:
             post = [r for r in mine if r[1] >= 1]
             c["post_aggr"] += sum(r[2] in ("raise", "allin") for r in post)
             c["post_call"] += sum(r[2] == "call" for r in post)
+            c["post_fold"] += sum(r[2] == "fold" for r in post)
             if saw and showdown and live[seat]:
                 c["wtsd"] += 1
                 c["wsd"] += self.state.stacks[seat] > self.start[seat]
@@ -455,6 +462,40 @@ def action_title(result, bb=BB):
     return action.capitalize()
 
 
+def value_title(o, index, raise_to):
+    """Short name of a network action: fold, call, or a raise with its size."""
+    action = "fold" if index == 0 else "raise" if index > 1 else "call" if o.to_call else "check"
+    return action_title({"action": action, "raise_to": raise_to, "call_cost": o.to_call,
+                         "all_in": action == "raise" and raise_to == o.max_raise_to}, o.big_blind)
+
+
+def value_text(value, unit):
+    """+0.42 bb in a cash game, +1.3% of the prize pool in a tournament, +0.24% below one per cent."""
+    sign = "+" if value >= 0 else "−"
+    if unit == "prize":
+        return f"{sign}{abs(value):.{1 if abs(value) >= .01 else 2}%}"
+    return f"{sign}{abs(value):.2f} bb"
+
+
+def value_rows(data, result, limit=5):
+    """What the coach card shows when the policy values its actions: best first, always with fold and call.
+
+    `share` is how often the policy takes the action.
+    """
+    rows = result.get("policy_details", {}).get("values")
+    if not rows:
+        return []
+    o = validate(data)
+    ranked = sorted(rows, key=lambda r: -r["value"])
+    room = limit - sum(r["action"] != "raise" for r in rows)
+    share = {id(r): float(r.get("probability", r is ranked[0])) for r in rows}
+    raises = sorted((r for r in ranked if r["action"] == "raise"), key=lambda r: not share[id(r)])[:room]
+    keep = [r for r in ranked if r["action"] != "raise" or r in raises]
+    return [{"title": value_title(o, 0 if r["action"] == "fold" else 1 if r["action"] == "call" else 2, r["raise_to"]),
+             "kind": r["action"], "value": r["value"], "unit": r["unit"], "text": value_text(r["value"], r["unit"]),
+             "share": share[id(r)]} for r in keep]
+
+
 def explain(data):
     """Plain facts about a spot. None of these is an EV estimate."""
     o = validate(data)
@@ -478,6 +519,21 @@ def explain(data):
         "icm": call_check(o),
     }
     return facts
+
+
+def mix_shares(distribution):
+    """[(action, share)] with all raise sizes added up, most frequent first."""
+    shares = Counter()
+    for d in distribution:
+        shares[d["action"]] += d["probability"]
+    return shares.most_common()
+
+
+def mix_text(shares, need):
+    """'raises 60%, calls 30% and folds 10% of the time', or one verb alone."""
+    verb = {"call": "calls" if need else "checks", "fold": "folds", "raise": "raises"}
+    parts = [f"{verb[a]} {p:.0%}" for a, p in shares]
+    return verb[shares[0][0]] if len(parts) == 1 else ", ".join(parts[:-1]) + f" and {parts[-1]} of the time"
 
 
 def reasons(facts, result):
@@ -506,7 +562,27 @@ def reasons(facts, result):
         out.append("Raising does not need the calling price: it can also win the pot when everyone folds.")
     if result["action"] == "fold" and need and shown > need and (path == "heuristic" or path.startswith("fallback")):
         out.append("It folds anyway: raw equity is discounted for the betting still to come and the raises already made.")
-    if details.get("scope"):
+    if details.get("values"):
+        name = {"call": "calling" if need else "checking", "fold": "folding", "raise": "raising"}
+        shares, top = mix_shares(details.get("distribution") or [{"action": result["action"], "probability": 1.}]), {}
+        for r in details["values"]:
+            top[r["action"]] = max(top.get(r["action"], r["value"]), r["value"])
+        mine = top.pop("call" if result["action"] == "check" else result["action"], 0.)
+        other = max(top, key=top.get, default=None)
+        if len(shares) > 1:
+            out.insert(0, "A close decision, so it mixes.")
+        elif other and mine > top[other]:
+            gap = value_text(mine - top[other], details["values"][0]["unit"])
+            out.insert(0, f"{name[shares[0][0]].capitalize()} is worth {gap} more than {name[other]}.")
+        elif other:
+            gap = value_text(top[other] - mine, details["values"][0]["unit"])
+            out.insert(0, f"{name[other].capitalize()} looks {gap[1:]} better, too little for a pot this size to leave "
+                          "the balanced play.")
+    elif path == "self_play_mix":
+        shares = mix_shares(details["distribution"])
+        out.insert(0, ("Always " if len(shares) == 1 else "With this hand it ") + mix_text(shares, need)
+                   + (" here." if len(shares) == 1 else "."))
+    elif details.get("scope"):
         out.append(details["scope"] + ".")
     if facts["street"] == "Preflop":
         out.append(f"{facts['hand']} from {facts['position']}, {facts['stack_bb']:.0f} bb behind.")
@@ -519,8 +595,18 @@ def reasons(facts, result):
     return out[:3]
 
 
+def policy_share(action, amount, result):
+    """How often the policy itself does this, when it reports a mix. Sizes within 35 % count as the same."""
+    return share_of(result.get("policy_details", {}).get("distribution", ()), action, amount)
+
+
 def grade(action, amount, result):
-    """Compare what the player did with the coach. Sizes within 35 % count as the same."""
+    """Compare what the player did with the coach. Sizes within 35 % count as the same.
+
+    A policy that mixes has more than one right answer: anything it does at least one time in ten is a match.
+    """
+    if policy_share(action, amount, result) >= .1:
+        return "match"
     mine = "call" if action in ("call", "check") else action
     theirs = "call" if result["action"] in ("call", "check") else result["action"]
     if mine != theirs:
@@ -606,6 +692,13 @@ class Coach:
         """Yield the 13 rows of the preflop matrix one at a time (see `matrix`)."""
         base = validate(data)
         agent = self.agent(sid)
+        soft = exploits(sid)
+        if soft is not None and usable(base):
+            yield from self.value_rows(base, soft)
+            return
+        if REGISTRY[sid].policy == "BalancedPlayer" and usable(base):
+            yield from self.mix_rows(base)
+            return
         for row in matrix_hands():
             cells = []
             for hole, weight, name in row:
@@ -617,6 +710,28 @@ class Coach:
                 share = [c / len(MATRIX_DRAWS) for c in counts]
                 cells.append({"hand": name, "raise": share[0], "call": share[1], "fold": share[2], "combos": weight})
             yield cells
+
+    def value_rows(self, o, soft=False):
+        """Matrix rows for the value network, with what each action is worth for every hand."""
+        legal, values, played, unit = preflop_choices(o, soft)
+        for i, row in enumerate(matrix_hands()):
+            cells = []
+            for j, (_, weight, name) in enumerate(row):
+                q, p = values[i * 13 + j], played[i * 13 + j]
+                ranked = sorted(legal, key=lambda k: -q[k])
+                raises = [k for k in ranked if k > 1][:1]
+                shown = [k for k in ranked if k < 2 or k in raises]
+                note = " · ".join(f"{value_title(o, k, legal[k])} {value_text(q[k], unit)}" for k in shown)
+                cells.append({"hand": name, "raise": float(p[2:].sum()), "call": float(p[1]), "fold": float(p[0]),
+                              "combos": weight, "note": note})
+            yield cells
+
+    def mix_rows(self, o):
+        """Matrix rows for the balanced player, from its exact action mix."""
+        p = preflop_mix(o)
+        for i, row in enumerate(matrix_hands()):
+            yield [{"hand": name, "raise": float(p[i * 13 + j, 2:].sum()), "call": float(p[i * 13 + j, 1]),
+                    "fold": float(p[i * 13 + j, 0]), "combos": weight} for j, (_, weight, name) in enumerate(row)]
 
     def finish_matrix(self, data, sid, rows):
         totals, combos = [0., 0., 0.], 0

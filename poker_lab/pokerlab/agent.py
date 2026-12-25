@@ -66,6 +66,9 @@ class Observation:
     payouts: tuple = ()
     # Opaque PUBLIC hand label, never a shuffled-deck seed. Optional for old callers.
     hand_id: str = ''
+    # Counters from earlier hands with the same players, one tuple per seat in the
+    # order of pokerlab.valuenet.features.READS; empty when nobody has been seen before.
+    reads: tuple = ()
 
 
 def stable_seed(hole,board,opponents):

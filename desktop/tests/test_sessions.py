@@ -11,8 +11,8 @@ from unittest.mock import patch
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from desktop.labmodel import Coach, LabTable, grade
-from desktop.sessions import (Store, disagreements, estimated_cost, leak_table, pack_view, regrade, summary,
-                              tendencies, unpack_view)
+from desktop.sessions import (Store, decision_loss, disagreements, estimated_cost, leak_table, pack_view, regrade,
+                              summary, tendencies, unpack_view)
 
 
 def row(**k):
@@ -52,6 +52,15 @@ class AnalysisTests(unittest.TestCase):
         self.assertIsNone(estimated_cost(row(coach_action='raise')))
         self.assertIsNone(estimated_cost(row(verdict='match')))
 
+    def test_the_value_network_prices_every_kind_of_mistake(self):
+        o = LabTable(seed=4).view()['observation']
+        best = Coach(seed=1).advise(o, 'T10')
+        self.assertAlmostEqual(decision_loss(o, best['action'], best['raise_to'] or 0), 0, places=6)
+        self.assertGreater(decision_loss(o, 'raise', o['max_raise_to']), 1)
+        self.assertIsNone(decision_loss({**o, 'stacks': (), 'bets': ()}, 'fold'))
+        self.assertEqual(estimated_cost(row(coach_action='raise', loss=1.234)), 1.23)
+        self.assertAlmostEqual(estimated_cost(row(loss=None)), .4 * 12 - 2)
+
     def test_tables_count_only_the_players_own_decisions(self):
         rows = [row(), row(verdict='match', action='call'), row(street=1, verdict='size', action='raise',
                                                                   coach_action='raise'),
@@ -76,6 +85,16 @@ class StoreTests(unittest.TestCase):
 
     def tearDown(self):
         self.store.close()
+
+    def test_files_from_before_the_value_network_are_graded_on_opening(self):
+        record_session(self.store, hands=4)
+        before = [d['loss'] for d in self.store.decisions()]
+        self.assertTrue(all(v is not None and v >= 0 for v in before))
+        self.store.db.execute('ALTER TABLE decisions DROP COLUMN loss')
+        self.store.db.commit()
+        self.store.close()
+        self.store = Store(Path(self.dir) / 'sessions.sqlite3')
+        self.assertEqual([d['loss'] for d in self.store.decisions()], before)
 
     def test_sessions_hands_and_decisions_round_trip(self):
         session, table = record_session(self.store)

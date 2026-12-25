@@ -5,11 +5,12 @@ move it). Every hero decision is stored with the observation, a snapshot of
 the table for replay, the action taken and the coach's action. Nothing here
 talks to the network.
 
-The "estimated cost" of a disagreement is a one-street pot-odds estimate for
-fold-or-call spots: equity x (pot + price) - price, using equity against the
-estimated ranges when there was one. It ignores later betting, so it is a
-pointer to spots worth a look, not an exact loss. Raise disagreements get no
-estimate.
+The cost of a decision is what the value network (T10) says it gave up
+compared with the best action, in big blinds, so it covers raises and sizes
+and the betting still to come. What T10 itself does at least one time in ten
+costs nothing, and neither do differences within the network's error. Decisions
+saved without every seat's stack fall back to a one-street pot-odds estimate
+for fold-or-call spots.
 """
 from collections import Counter, defaultdict
 import csv
@@ -31,7 +32,8 @@ CREATE TABLE IF NOT EXISTS hands (
 CREATE TABLE IF NOT EXISTS decisions (
   id INTEGER PRIMARY KEY, session INTEGER, hand_no INTEGER, at REAL, street INTEGER, position TEXT, mode TEXT,
   observation TEXT, view TEXT, action TEXT, amount INTEGER, coach TEXT, coach_action TEXT, coach_amount INTEGER,
-  verdict TEXT, equity REAL, range_equity REAL, required REAL, icm_required REAL, pot_bb REAL, to_call_bb REAL);
+  verdict TEXT, equity REAL, range_equity REAL, required REAL, icm_required REAL, pot_bb REAL, to_call_bb REAL,
+  loss REAL);
 CREATE INDEX IF NOT EXISTS decisions_session ON decisions(session);
 CREATE INDEX IF NOT EXISTS hands_session ON hands(session);
 """
@@ -65,12 +67,27 @@ def unpack_view(text):
     return view
 
 
+def decision_loss(observation, action, amount=0, soft=False):
+    """Big blinds an action gave up compared with the best one, by the value network; None when it cannot say.
+
+    Saved decisions are always graded by T10. `soft` uses T11's values instead.
+    """
+    from pokerlab.library.learned import action_loss
+    from .model import validate
+    try:
+        return action_loss(validate(dict(observation)), action, int(amount or 0), soft)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 class Store:
     def __init__(self, path=None):
         self.path = Path(path) if path else default_path()
         self.db = sqlite3.connect(str(self.path))
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        if "loss" not in {r["name"] for r in self.db.execute("PRAGMA table_info(decisions)")}:
+            self.db.execute("ALTER TABLE decisions ADD COLUMN loss REAL")  # files from before December 2026
         self.db.commit()
 
     def close(self):
@@ -90,12 +107,12 @@ class Store:
         self.db.execute(
             "INSERT INTO decisions (session, hand_no, at, street, position, mode, observation, view, action, amount, "
             "coach, coach_action, coach_amount, verdict, equity, range_equity, required, icm_required, pot_bb, "
-            "to_call_bb) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "to_call_bb, loss) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (session, hand_no, time.time(), view["street"], facts["position"], mode, json.dumps(observation),
              pack_view(view), action, int(amount or 0), advice["strategy"], advice["action"],
              int(advice["raise_to"] or 0), verdict, facts["equity"], facts.get("range_equity"),
              facts["required_equity"], icm_check["required"] if icm_check else None,
-             facts["pot_bb"], facts["to_call_bb"]))
+             facts["pot_bb"], facts["to_call_bb"], decision_loss(observation, action, amount)))
         self.db.commit()
 
     def add_hand(self, session, view, log, level=None):
@@ -121,7 +138,14 @@ class Store:
 
     def decisions(self, session=None):
         sql = "SELECT * FROM decisions" + (" WHERE session = ?" if session else "") + " ORDER BY id"
-        return [dict(r) for r in self.db.execute(sql, (session,) if session else ()).fetchall()]
+        rows = [dict(r) for r in self.db.execute(sql, (session,) if session else ()).fetchall()]
+        missing = [r for r in rows if r["loss"] is None and r["mode"] in PLAYER_MODES]
+        for r in missing:
+            r["loss"] = decision_loss(json.loads(r["observation"]), r["action"], r["amount"])
+        if missing:
+            self.db.executemany("UPDATE decisions SET loss = ? WHERE id = ?", [(r["loss"], r["id"]) for r in missing])
+            self.db.commit()
+        return rows
 
     def hands(self, session=None):
         sql = "SELECT * FROM hands" + (" WHERE session = ?" if session else "") + " ORDER BY id"
@@ -152,7 +176,9 @@ def kind(action):
 
 
 def estimated_cost(d):
-    """Big blinds a fold-or-call disagreement may have cost, by pot odds on this street; None otherwise."""
+    """Big blinds the decision gave up, or None when there is no estimate (see the module text)."""
+    if d.get("loss") is not None:
+        return round(d["loss"], 2)
     if d["verdict"] != "differs" or {kind(d["action"]), kind(d["coach_action"])} != {"fold", "call"}:
         return None
     eq = d["range_equity"] if d["range_equity"] is not None else d["equity"]
@@ -213,7 +239,7 @@ def regrade(decisions, sid):
         action, amount = agent.decide(o, .5)
         if action == "call" and not o.to_call:
             action = "check"
-        result = {"action": action, "raise_to": amount if action == "raise" else None}
+        result = {"action": action, "raise_to": amount if action == "raise" else None, "policy_details": agent.last_details}
         out.append({**d, "coach": sid, "coach_action": action, "coach_amount": amount if action == "raise" else 0,
                     "verdict": grade(d["action"], d["amount"], result)})
     return out

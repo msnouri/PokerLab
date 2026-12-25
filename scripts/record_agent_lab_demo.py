@@ -31,7 +31,7 @@ OUT=ROOT/'docs/media'
 WIDTH=1140
 FRAME_MS=250
 FONT=str(ROOT/'desktop/assets/DejaVuSans.ttf')
-SEEDS={'table':120,'showdown':23,'sit_and_go':101,'review':31}
+SEEDS={'table':102,'showdown':23,'sit_and_go':156,'review':31}
 
 
 def grab(widget):
@@ -91,12 +91,12 @@ def main():
 
     hold('Sit down at a table.','Named opponents, a moving button and stacks that carry over. Your policy coaches and you decide.',
          2.0,still='agent-lab')
-    hold('See where policies disagree.','S55 opens A9o from the hijack and the chart-based T04 folds it. '
-         'The grid is S55 asked about all 169 hands.',2.25)
+    hold('See what every action is worth.','T10 learned these values from millions of simulated hands. '
+         'The grid is T10 asked about all 169 hands, and the pinned policies answer the same spot.',2.25)
     window.follow.click()
     play_until(lambda v:v['pending'] and len(v['board'])>=3 and opponent_bet(v))
-    hold('Every decision comes with its reasons.','Equity against their likely ranges and against random hands, '
-         'next to the price, and what the pinned policies do.',2.5)
+    hold('On every street, for every size.','Equity against their likely ranges and against random hands, next to the '
+         'price, and what folding, calling and each raise size win on average.',2.5)
     seat=opponent_bet(window.view)[0]
     player=window.view['order'].index(seat)
     window.seat_clicked(player)
@@ -111,7 +111,7 @@ def main():
     second.close()
     dialog=OpponentsDialog(window,[RANDOM,'T04',RANDOM,'S18',RANDOM],False,True)
     dialog.setStyleSheet(app.styleSheet());dialog.show()
-    hold('Choose who you play against.','Any of the 93 policies or your own per seat, or Random. '
+    hold('Choose who you play against.','Any of the 98 policies or your own per seat, or Random. '
          'Hide their policies and read them from their play.',2.5,dialog,still='agent-lab-opponents')
     window.set_opponents(dialog.spec(),reveal=False,carry=True);dialog.close()
     play_until(lambda v:v['pending'] and not v['board'] and v['observation']['street_raises']>=1)
@@ -119,7 +119,7 @@ def main():
     hold('Quiz mode hides the answer.','Policies show as ??? at this table. Act first; the coach, '
          'the comparison and the range stay hidden until you do.',2.0)
     window.call.click() if window.view['pending'] else None
-    hold('Then it grades the decision.','Same action, same action with a different size, or different, with the reason.',2.0)
+    hold('Then it grades the decision.','Same action, a different size or a different action, with the big blinds it gives up.',2.0)
     window.set_mode('watch')
     for _ in range(70):window.watch_step()
     hold('Or watch a policy play your seat.','Hands run by themselves and the session line fills in.',2.0)
@@ -145,10 +145,10 @@ def main():
         if decisions%3==0 and o['to_call'] and advice['action']=='fold':practice.play('call')
         elif decisions%3==0 and o['to_call'] and advice['action'] in ('call','raise'):practice.play('fold')
         else:practice.follow.click()
-    review=ReviewWindow(practice.store,current=practice.session,coach='S55')
+    review=ReviewWindow(practice.store,current=practice.session,coach='T10')
     review.setStyleSheet(app.styleSheet());review.show()
     hold('Review the session afterwards.','Agreement by position and street, your tendencies, and the spots you '
-         'played differently, largest estimated cost first, each one replayable.',3.0,review,still='agent-lab-review')
+         'played differently, most value lost first, each one replayable.',3.0,review,still='agent-lab-review')
     review.close();practice.close()
 
     editor=StrategyEditor(window,'T07',['S08','S18','S23','S33','S53'],6)

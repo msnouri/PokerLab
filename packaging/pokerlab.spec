@@ -18,6 +18,8 @@ datas = [
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'research' / 'slme_profile.json'), 'pokerlab/research'),
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'research' / 'pdo_mixture.json'), 'pokerlab/research'),
     (str(ROOT / 'poker_lab' / 'pokerlab' / 'library' / 'pushfold.json'), 'pokerlab/library'),
+    *((str(ROOT / 'poker_lab' / 'pokerlab' / 'valuenet' / f'{name}.npz'), 'pokerlab/valuenet')
+      for name in ('weights', 'tournament', 'exploiter', 'exploiter_prizes', 'balanced', 'balanced_prizes')),
 ]
 # Policies are loaded by name at run time, so list every module explicitly.
 hidden = (collect_submodules('desktop') + collect_submodules('pokerlab') + collect_submodules('eval7')

@@ -1,7 +1,7 @@
 # What has been verified
 
 Reviewed 17 November 2026. The Agent Lab, range model, tournament and tuning
-rows were added on 5 December 2026. Evidence is tied to a commit and a run; a
+rows were added on 5 December 2026, and the value network on 25 December. Evidence is tied to a commit and a run; a
 green check does not certify arbitrary table artwork, a live poker client, or
 profitability.
 
@@ -153,10 +153,11 @@ See [media manifest](media/manifest.json), the
 [Vision Studio recording script](../scripts/record_readme_demos.py) and the
 [Agent Lab recording script](../scripts/record_agent_lab_demo.py). The Agent Lab
 walkthrough and its stills come from four tables with fixed seeds (the main
-table 120, the showdown 23, the sit and go 101, the review session 31). In the
-review session the script differs from the coach on every third decision with
-a price to pay, so the review window has disagreements to list. No footage or
-assets from the reference Poker repository were copied.
+table 102, the showdown 23, the sit and go 156, the review session 31), picked
+because their hands show the panels well. In the review session the script
+differs from the coach on every third decision with a price to pay, so the
+review window has disagreements to list. No footage or assets from the
+reference Poker repository were copied.
 
 ## Agent Lab and library policies
 
@@ -165,19 +166,22 @@ assets from the reference Poker repository were copied.
 | Agent Lab deals legal hands, conserves chips, keeps players in their seats while the button moves, and keeps opponents' cards private until a showdown they reached | `desktop/tests/test_lab.py`, two table sizes × five depths, chosen and random opponents | Opponents are this repository's policies |
 | Window opens on a live decision; Coach, Quiz and Watch behave as documented | Same file, Qt offscreen on Linux | Not yet run on a Mac display; the macOS CI job runs these tests headless |
 | T01 ranges are an equilibrium of the jam-or-fold game | `library/build_pushfold.py` stores exploitability (< 0.002 bb at every depth); `tests/test_library.py` | Equities are Monte Carlo (1,500 samples per class pair); hands at the range border carry noise |
-| T01 to T07 take only legal actions | `tests/test_library.py`, 200 hands per policy across five formats (T01 to T05 and T07); `tests/test_tournament.py` for T06 in tournament and cash hands | — |
+| T01 to T07 and T10 to T12 take only legal actions | `tests/test_library.py`, 200 hands per policy across five formats (all but T06); `tests/test_tournament.py` for T06 in tournament and cash hands | — |
 | Library results | `poker_lab/library_results/benchmark.json`, 64,000 paired hands per policy; `sng_benchmark.json`, 2,000 paired sit and gos per policy | In-repo opponents only; one seed set |
 | The range model estimates what this repository's bots hold | `poker_lab/range_results/validation.json`, 20,000 held-out hands (information, calibration, equity error); `tests/test_ranges.py` checks equity against ranges with a brute-force count | Fitted and tested on this repository's policies; no human hands |
+| T10 to T12 behave as described | `poker_lab/tests/test_valuenet.py`: legal actions and conserved chips, T10 stays with T12's mix and close to its best value, T11 takes its highest value, records reach T10 and not T12, T12 acts as often as it says, ranges are ordered like poker, records change T10's plan, T10 keeps to its raise sizes, prizes use their own networks | One set of weights. Training from nothing with the final method was not repeated |
+| Results of T10 to T12 | `poker_lab/library_results/benchmark.json` and `sng_benchmark.json` on PokerKit, `value_network.json` in the training simulator | Opponents are this repository's bots and T12. The exploitability figures are lower bounds |
+| The training simulator plays the same game as the app | `poker_lab/tests/test_valuenet.py`: hand values against eval7, 400 random hands against PokerKit (pots, legal raises, stacks), heuristic decisions, the action mixes of T10 to T12 and all 242 network inputs against Python | Odd chips of split pots may go to a different player. Needs a C compiler, otherwise skipped |
 | ICM and the sit and go runner | `tests/test_tournament.py`: known ICM values, a bubble price above the chip price, the blind structure, and tournaments that pay out the whole pool the same way twice | One payout structure per table size |
 | Tuning finds and checks candidates | `poker_lab/tuning_results/*.json` keep every round's scores, the held-out check and two unseen fields; `tests/test_tuning.py` checks bounds, paired determinism, a tiny search, and that T07 matches its record | One field per run; 2,000 held-out deals |
 | Saved strategies work everywhere | `tests/test_custom.py`: save, load, overwrite, delete, bad files, and the JSON bot playing a saved strategy | — |
-| Session store, review and editor | `desktop/tests/test_sessions.py` and `test_lab.py`: store round trip, regrading, CSV export, the review window, the editor's quick test and save, sit and go mode, seat focus and the reads | Qt offscreen; not run on a Mac display |
+| Session store, review and editor | `desktop/tests/test_sessions.py` and `test_lab.py`: store round trip, value lost and older files, regrading, CSV export, the review window, the editor's quick test and save, sit and go mode, seat focus and the reads | Qt offscreen; not run on a Mac display |
 | App bundle recipe | Built and started headless on Linux | Never built, signed or opened on macOS |
 
 The Agent Lab screenshots are grabs of the running windows made by
 `scripts/record_agent_lab_demo.py` with the seeds above. They are unedited;
 the walkthrough GIF adds only a caption strip. The opening screen is the same
-one `python -m desktop --lab --seed 120 --screenshot out.png` produces.
+one `python -m desktop --lab --seed 102 --screenshot out.png` produces.
 
 ## December 7: opponent and population experiments
 

@@ -16,7 +16,7 @@ sys.path.insert(0,str(ROOT/'poker_lab'))
 
 def main():
     from pokerlab.strategies import all_strategies,selectable_strategies
-    assert len(all_strategies())==80 and len(selectable_strategies())==95
+    assert len(all_strategies())==80 and len(selectable_strategies())==98
     papers=json.loads((ROOT/'research/papers.json').read_text())['papers']
     assert len(papers)==21 and any(p['id']=='iro_prm_plus' for p in papers)
     from pokerlab.research.last_iterate import audit as audit_last_iterate
@@ -65,7 +65,7 @@ def main():
         assert d['fields_wrong']==d['repeat_fields_wrong']==0
         assert d['coverage']>=.98 and d['critical_correct_frames']/d['frames']>=.85
         assert d['validation']['passed']
-    summary={'passed':True,'original_policies':80,'selectable_policies':95,'papers':len(papers),
+    summary={'passed':True,'original_policies':80,'selectable_policies':98,'papers':len(papers),
         'last_iterate_experiment':last_iterate,
         'opponent_population_experiment':population,
         'audited_final_hands':final['total_hands'],'retained_initial_hands':initial_count,

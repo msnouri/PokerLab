@@ -18,7 +18,9 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPush
                                QToolButton, QMenu)
 
 from .labmodel import (LabTable, Coach, REGISTRY, DEPTHS, STREETS, RANDOM, PRESETS, DEFAULT_LINEUP, SPEED_NAMES,
-                       bet_presets, strategy_title, ordered_ids, is_slow, refresh_custom)
+                       bet_presets, strategy_title, ordered_ids, is_slow, refresh_custom, value_rows,
+                       exploits, grade, policy_share)
+from .sessions import decision_loss
 from pokerlab.tournament import SPEEDS
 
 BG, PANEL, LINE = "#0b1319", "#111d25", "#263843"
@@ -489,6 +491,9 @@ class RangeGrid(QWidget):
                               f"{name}   kept {self.heat[i][j]:.0%} as likely as their likeliest hand", self)
         elif self.matrix and i < len(self.matrix["cells"]):
             c = self.matrix["cells"][i][j]
+            if c.get("note"):
+                QToolTip.showText(event.globalPosition().toPoint(), f"{c['hand']}   {c['note']}", self)
+                return
             QToolTip.showText(event.globalPosition().toPoint(),
                               f"{c['hand']}   raise {c['raise']:.0%} · call {c['call']:.0%} · fold {c['fold']:.0%}", self)
 
@@ -549,6 +554,65 @@ class EquityGauge(QWidget):
             p.setPen(QColor(color))
             p.drawText(QRectF(x - width, 0, width, 16), Qt.AlignmentFlag.AlignRight, text)
             x -= width + 10
+
+
+class ValueChart(QWidget):
+    """What each action is worth, for policies that say so: bars from a zero line, best first.
+
+    The actions the policy takes are drawn brighter than the ones it leaves out, with how often it takes them.
+    The longest bar never stands for less than a big blind or 1% of the prizes, so small differences look small.
+    """
+    ROW = 19
+    LEAST = {"bb": 1., "prize": .01}
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(5 * self.ROW + 1)
+        self.rows = []
+
+    def set_rows(self, rows):
+        self.rows = rows
+        self.setToolTip("What each action wins on average from here on, compared with folding, learned from simulated "
+                        "hands. On average they run a few tenths of a big blind high.\n"
+                        "T10 assumes sound play afterwards, and plays T12's mix without the actions that are clearly "
+                        "worse than the best one.\nT11 counts on outplaying the table and takes the best action." if rows else "")
+        self.update()
+
+    def paintEvent(self, event):
+        if not self.rows:
+            return
+        p = QPainter(self)
+        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
+        name, left, right = 114, 152, 74
+        room = self.width() - left - right - 8
+        low = min(0., min(r["value"] for r in self.rows))
+        high = max(0., max(r["value"] for r in self.rows))
+        span = max(high - low, self.LEAST[self.rows[0]["unit"]])
+        zero = left + room * -low / span
+        p.setPen(QPen(QColor("#33454f"), 1))
+        p.drawLine(QPointF(zero, 1), QPointF(zero, len(self.rows) * self.ROW - 3))
+        for k, r in enumerate(self.rows):
+            y = k * self.ROW
+            taken = r["share"] > 0
+            p.setFont(ui_font(12, taken))
+            p.setPen(QColor(TEXT if taken else MUTED))
+            p.drawText(QRectF(0, y, name, self.ROW - 2), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, r["title"])
+            if 0 < r["share"] < .995:
+                p.setFont(ui_font(11))
+                p.setPen(QColor(MUTED))
+                p.drawText(QRectF(name, y, left - name - 8, self.ROW - 2),
+                           Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, f"{r['share']:.0%}")
+            x = left + room * (r["value"] - low) / span
+            bar = QRectF(min(zero, x), y + 4, max(1.5, abs(x - zero)), self.ROW - 10)
+            color = QColor(MINT if r["value"] >= 0 else RED)
+            color.setAlpha(255 if taken else 130)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(color)
+            p.drawRoundedRect(bar, 2, 2)
+            p.setFont(ui_font(12, taken))
+            p.setPen(QColor(TEXT if taken else MUTED))
+            p.drawText(QRectF(self.width() - right, y, right, self.ROW - 2),
+                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, r["text"])
 
 
 class MixBar(QWidget):
@@ -717,7 +781,7 @@ class LabWindow(QMainWindow):
         self.carry = True
         self.mode = "coach"
         self.advice = None
-        self.pinned = ["S55", "T05", "T04", "R03"]
+        self.pinned = ["T12", "T07", "S55", "T04"]
         self.last_matrix = None
         self.matrix_job = None
         self.focus = None
@@ -903,7 +967,7 @@ class LabWindow(QMainWindow):
         self.strategy.setMaxVisibleItems(24)
         self.strategy.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.strategy.setToolTip("The policy that coaches you")
-        fill_strategies(self.strategy, first="S55")
+        fill_strategies(self.strategy, first="T10")
         self.strategy.currentIndexChanged.connect(self.strategy_changed)
         head.addWidget(self.strategy, 1)
         head.addWidget(self.edit_button)
@@ -914,7 +978,9 @@ class LabWindow(QMainWindow):
         self.timing = label("", "faint")
         self.why.setFixedHeight(96)
         self.why.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        box.addWidget(card(head, self.action, self.mix, self.gauge, self.why, self.timing))
+        self.values = ValueChart()
+        self.values.setVisible(False)
+        box.addWidget(card(head, self.action, self.mix, self.gauge, self.values, self.why, self.timing))
         # Compare
         head = QHBoxLayout()
         head.addWidget(label("SAME SPOT, OTHER POLICIES", "tag", wrap=False))
@@ -1123,9 +1189,15 @@ class LabWindow(QMainWindow):
             verdict = self.coach.record(action, amount, advice)
             did = ("Raise to " + self.table.in_bb(amount)) if action == "raise" else \
                   (("Call " + self.table.in_bb(o["to_call"])) if o["to_call"] else "Check") if action == "call" else "Fold"
-            mark = {"match": f"<span style='color:{MINT}'>✓ Same as {advice['strategy']}</span>",
+            share = policy_share(action, amount, advice)
+            same = f"Same as {advice['strategy']}" if grade(action, amount, {**advice, "policy_details": {}}) == "match" \
+                else f"{advice['strategy']} does this {share:.0%} of the time"
+            mark = {"match": f"<span style='color:{MINT}'>✓ {same}</span>",
                     "size": f"<span style='color:{GOLD}'>≈ Same action, different size</span>",
                     "differs": f"<span style='color:{RED}'>≠ Different from {advice['strategy']}</span>"}[verdict]
+            lost = decision_loss(o, action, amount, bool(exploits(advice["strategy"]))) if verdict != "match" else None
+            if lost is not None and lost >= .05:
+                mark += f" <span style='color:{MUTED}'>(gives up {lost:.1f} bb)</span>"
             self.verdict.setText(f"{mark} &nbsp;·&nbsp; You: <b>{did}</b> &nbsp;·&nbsp; {advice['strategy']}: <b>{advice['title']}</b>"
                                  f" &nbsp;·&nbsp; <span style='color:{MUTED}'>{advice['reasons'][0]}</span>")
             self.verdict.setVisible(True)
@@ -1237,6 +1309,10 @@ class LabWindow(QMainWindow):
         sid = self.sid()
         self.coach_tag.setText(f"COACH · {sid}")
         hidden = self.mode == "quiz" and view["pending"]
+        rows = value_rows(view["observation"], self.advice) if self.advice and not hidden else []
+        self.values.set_rows(rows)
+        self.values.setVisible(bool(rows))
+        self.why.setVisible(not rows)
         if not self.advice:
             t = view["tournament"]
             if t and t["over"]:
@@ -1270,7 +1346,9 @@ class LabWindow(QMainWindow):
         else:
             self.gauge.set_values(f["equity"], f["required_equity"], None, icm_check["required"] if icm_check else None)
         path = a.get("policy_details", {}).get("policy_path", "heuristic").replace("_", " ")
-        self.timing.setText(f"{path[:34]} · computed in {self.elapsed:.1f} ms")
+        timing = f"{path[:34]} · computed in {self.elapsed:.1f} ms"
+        self.timing.setText(a["reasons"][0] if rows else timing)
+        self.timing.setToolTip(timing if rows else "")
 
     def render_compare(self, rows):
         while self.compare_box.count():
@@ -1459,7 +1537,7 @@ class LabWindow(QMainWindow):
             self.timer.start()
         if accepted and dialog.saved is not None:
             refresh_custom()
-            fill_strategies(self.strategy, first="S55")
+            fill_strategies(self.strategy, first="T10")
             self.strategy.setCurrentIndex(self.strategy.findData(dialog.saved.id))
             self.coach.agent(dialog.saved.id)
             self.refresh()

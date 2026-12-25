@@ -20,27 +20,36 @@ top items are now in place.
   2,000-tournament benchmark, and a sit and go mode in the lab.
 - **Session persistence and review.** The lab saves every decision to a local
   SQLite file. The review window shows agreement by position and street, your
-  tendencies, and the spots you played differently, largest estimated cost
-  first, each one replayable.
+  tendencies, and the spots you played differently, most value lost first, each
+  one replayable.
 - **Strategy editor.** Copy a heuristic, move its parameters, watch the range
   grid change, test it against your table and save it as U01 to U99. Saved
   strategies work in the lab, the opponents dialog and the JSON bot.
 - **Parameter search.** Successive halving with the paired benchmark as the
   fitness function, a held-out check and a robustness check on other fields.
   It found T07 ([runs](../poker_lab/tuning_results/README.md)).
+- **Policies that learned by playing.** T12 learned a balanced, mixed strategy
+  from self-play alone. T10 follows it and leaves it where a second network,
+  which learned what every action and raise size is worth, shows a clear gain
+  ([how](../poker_lab/pokerlab/valuenet/README.md)). It reads each opponent's
+  record, values prize money in sit and gos, coaches in the lab by default and
+  prices the mistakes in the review window.
 - **Linux capture.** X11 window capture and the Wayland sharing picker
   ([guide](LINUX.md)).
 
 ## Policy quality
 
-1. **Multi-street search.** The R-series solves one street of a reduced
-   heads-up game. Depth-limited re-solving from the current public state
-   (DeepStack, Pluribus) is the step that made research agents strong.
-2. **Ranges for people.** The range model was fitted to this repository's
-   bots. Refitting it from real hand histories would make the estimates mean
-   something against people, which needs the import below.
-3. **Bet-size abstraction.** Policies choose one size per spot. Two or three
-   sizes with frequencies would let the range matrix show sizing splits.
+1. **Search on top of the network.** T10 answers from one pass through the
+   network. Depth-limited re-solving from the current public state (DeepStack,
+   Pluribus) is the step that made research agents strong, and T10's values are
+   what such a search needs at its leaves.
+2. **A player that is harder to beat.** `valuenet/respond.py` measures how much
+   a network trained only against T10 or T12 wins from it. More self-play, a
+   larger network and more than three bet sizes should all shrink that number.
+3. **Ranges and records for people.** The range model and the network learned
+   from this repository's bots and from self-play. Refitting them with real
+   hand histories would make them mean something against people, which needs the
+   import below.
 
 ## Tooling
 

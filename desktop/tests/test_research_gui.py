@@ -40,7 +40,7 @@ class ResearchGuiTests(unittest.TestCase):
         from desktop.app import Window
         window = Window()
         try:
-            self.assertEqual(window.strategy.count(), 95)
+            self.assertEqual(window.strategy.count(), 98)
             self.assertEqual(window.strategy.currentData(), 'S55')
             for sid in ('T08','T09'):
                 self.assertGreaterEqual(window.strategy.findData(sid),0)

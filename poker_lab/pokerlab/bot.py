@@ -2,7 +2,9 @@
 
 Usage: python -m pokerlab.bot --strategy S55 < observations.jsonl
 Each input line must contain fields of Observation (see agent.py). Optional
-history, stacks, bets and payouts lists enable range-aware and ICM policies.
+history, stacks, bets and payouts lists enable range-aware, ICM and learned
+policies, and reads (counts from earlier hands, one list per seat) let T10
+adapt to each player.
 --strategy also accepts custom strategies saved by the editor (U01 to U99).
 """
 import argparse,json,sys
@@ -30,7 +32,8 @@ def main():
             data['hole']=tuple(data['hole']);data['board']=tuple(data['board'])
             for key in ('stacks','bets','payouts'):
                 if key in data:data[key]=tuple(data[key])
-            if 'history' in data:data['history']=tuple(tuple(r) for r in data['history'])
+            for key in ('history','reads'):
+                if key in data:data[key]=tuple(tuple(r) for r in data[key])
             o=Observation(**data)
             action,amount=agent.decide(o,rng.random())
             out={'action':('check' if o.to_call==0 else 'call') if action=='call' else action}

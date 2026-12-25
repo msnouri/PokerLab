@@ -25,9 +25,9 @@ For Linux installation, X11 capture and Wayland sharing, see the
 |---|---|
 | Table | Named players with position badges, their policy id (or `???`), stacks and bets in big blinds, last action per seat, the board, and opponents' cards only after a showdown they reached |
 | Reads | A line under each opponent with VPIP/PFR, aggression and hands seen. Hover for 3-bet, fold to a 3-bet, continuation bet, fold to a flop bet, went to showdown and won at showdown. Counted only from the hands you have played at this table |
-| Coach | The selected policy's action, its action mix when it reports one, equity against the opponents' likely ranges and against random hands next to the equity the price requires, and the facts behind the spot |
+| Coach | The selected policy's action and equity against the opponents' likely ranges and against random hands, next to the equity the price requires. T10 and T11 add a bar chart of what each action is worth in big blinds, or in prize money in a sit and go, with the actions they take in bright colours. Other policies list the facts behind the spot and their action mix |
 | Same spot, other policies | What up to five pinned policies do with the same cards and the same random variate |
-| Preflop range | A 13 × 13 matrix built by asking the policy about all 169 starting hands in your current spot. Split cells are mixed actions and your hand is outlined |
+| Preflop range | A 13 × 13 matrix built by asking the policy about all 169 starting hands in your current spot. Split cells are mixed actions and your hand is outlined. With T10 or T11, hover over a hand to see what each action is worth |
 | Session | Hands, net big blinds, bb/100, how often your action matched the coach, and a running-result line. In a sit and go it shows your stack and your share of the prize pool instead |
 
 ## Opponent ranges
@@ -56,18 +56,53 @@ their decisions from the range number.
 ![Opponents dialog: a policy or Random for each seat](media/agent-lab-opponents.png)
 
 **Opponents…** in the top bar chooses who you play against. Each seat takes any
-of the 95 policies, a strategy you saved in the editor, or **Random**, which
-draws one of the 87 heuristic and library policies when the table opens.
+of the 98 policies, a strategy you saved in the editor, or **Random**, which
+draws one of the 92 heuristic and library policies when the table opens.
 Presets fill all seats at once (mixed, all random, tight, loose-aggressive,
-callers, five copies of S55). Untick "Show each opponent's policy" and the
-table shows `???` instead of the policy id, so you have to read each player
-from how they play.
+callers, five copies of S55, five copies of T10). The last one is the hardest
+table: at 100 big blinds T10 is the hardest to exploit of the policies tested,
+and all five use their record of how you play. S55 loses 114 bb/100 there.
+Untick "Show each opponent's policy" and the table shows `???` instead of the
+policy id, so you have to read each player from how they play.
 
 In a cash game opponents have names and keep their seats, the button moves one
 seat each hand, stacks carry over, and anyone who busts rebuys to the chosen
 depth (the log says so). Untick "stacks carry over" to restart every hand at
 the chosen depth, which is the setting to use for the short-stack policies.
 **My policy** is the one that coaches you. It is independent of the opponents.
+
+## The default coach and its two relatives
+
+The lab opens with **T10**. It knows two things, both [learned from simulated
+hands](../poker_lab/pokerlab/valuenet/README.md): how a balanced player mixes
+its actions, and what each action is worth. It plays the balanced mix and leaves
+out every action that is worth clearly less than the best one. Where more than
+one action is left the coach card calls it a close decision.
+
+T10 expects capable opponents until their record at your table says otherwise.
+Among strangers it leaves the mix only for a gain of about three tenths of the
+pot. As the reads under each player fill in that falls towards one tenth, and
+the values themselves take the reads into account, so its advice shifts with
+the people you play. It raises by the size of the pot at most, or goes all-in
+for up to six times the pot.
+
+- **T12** is that balanced player on its own. It learned by playing only
+  itself. The bar in the coach card and the split cells in the range grid show
+  how often it does what. It is pinned next to T10 when the lab opens, so you
+  can see where T10 departs from it.
+- **T11** has a network of its own that only met this lab's bots. It always
+  takes the action it values most. Use it to beat the bots by as much as
+  possible. It is also the easiest of the three to exploit, so it is no model
+  for play against people.
+
+T10's values say how an action turns out on average when you play the rest of
+the hand soundly, the way T12 would. They come from simulated hands, run a few
+tenths of a big blind high on average, and are not a solver's answer. T11's
+assume that you go on to outplay everyone, which is why it likes to see cheap
+flops with almost anything.
+
+A policy that mixes has more than one right answer. Anything it does at least
+one time in ten counts as a match in the verdict line and in the review.
 
 ## Sit and go
 
@@ -98,23 +133,26 @@ in the PokerLab data folder (`~/Library/Application Support/PokerLab` on Mac,
 `~/.local/share/pokerlab` on Linux). Nothing leaves the computer. **Review**
 opens them.
 
-- **Tiles:** hands, decisions, agreement, bb/100, estimated cost of the
-  disagreements, and sit and go results.
+- **Tiles:** hands, decisions, agreement, bb/100, the value your decisions gave
+  up in big blinds, and sit and go results.
 - **Leaks by position and street:** how often you matched the grading policy,
   with the number of decisions. Click a cell to list only those spots.
 - **You versus the policy:** what you did against what it would have done,
   and a sentence on the pattern (folding where it continues, calling where it
   raises).
-- **Spots you played differently:** largest estimated cost first. Select one
+- **Spots you played differently:** most value lost first. Select one
   to replay it on a small table, with the policy's reasons, how it mixes in
   that spot and what other policies do.
 
 **Grade against** re-grades every saved decision with another policy, so you
-can ask how your session looks to T05 instead of S55. The estimated cost is a
-one-street pot-odds figure for fold-or-call disagreements, using equity
-against the estimated range when there was one. It ignores later streets, so
-treat it as a pointer to spots worth a look. **Export CSV** writes the
-decisions with their costs.
+can ask how your session looks to T05 instead of T10. The value lost is always
+measured by T10, whichever policy you grade against. It is the difference
+between the action you took and the best one, in big blinds, and it covers
+raises, bet sizes and the betting still to come. Anything T10 itself does at
+least one time in ten costs nothing, and neither does a difference below about
+a tenth of the pot, which is within the network's error. Decisions saved by older
+versions of the lab are priced the first time you open the window. **Export
+CSV** writes the decisions with their costs.
 
 ## Strategy editor
 
@@ -164,8 +202,10 @@ are where T01 (Nash jam-or-fold) is in scope:
 ## What the numbers are not
 
 Equity is a Monte Carlo estimate, against random hands or against ranges
-estimated from a model of this repository's bots. It is not an EV estimate.
-"Balanced range continues about N %" is the minimum-defence-frequency formula,
+estimated from a model of this repository's bots. The values T10 and T11 show
+are averages over simulated hands against copies of the network and against
+those bots. They are not equilibrium values, and nothing was tested against
+people. "Balanced range continues about N %" is the minimum-defence-frequency formula,
 shown as context. The ICM price assumes the remaining players finish in
 proportion to their stacks (Malmuth–Harville) and ignores skill and blinds.
 Session results are practice chips against the policies you seated.

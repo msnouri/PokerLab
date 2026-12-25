@@ -1,9 +1,9 @@
 """Review window: your saved Agent Lab decisions, graded against any policy.
 
 Leaks by position and street, the spots where you and the policy chose
-differently (largest estimated cost first), and a replay of each spot on the
+differently (most value lost first), and a replay of each spot on the
 same table drawing the lab uses. Everything is read from the local session
-file; see `sessions.py` for what the estimated cost means.
+file; `sessions.py` explains how the lost value is estimated.
 """
 import json
 from datetime import datetime
@@ -76,7 +76,7 @@ class ReviewWindow(QMainWindow):
         tiles.setSpacing(10)
         self.tile = {}
         for key, title in (("hands", "Hands"), ("decisions", "Your decisions"), ("agreement", "Agreement"),
-                           ("rate", "bb / 100"), ("cost", "Est. cost (bb)"), ("tournaments", "Sit and gos")):
+                           ("rate", "bb / 100"), ("cost", "Value lost (bb)"), ("tournaments", "Sit and gos")):
             value = label("—", "stat", wrap=False)
             self.tile[key] = value
             tiles.addWidget(card(value, label(title, "faint", wrap=False), spacing=2))
@@ -100,7 +100,7 @@ class ReviewWindow(QMainWindow):
         bottom = QHBoxLayout()
         bottom.setSpacing(12)
         self.table = QTableWidget(0, 7)
-        self.table.setHorizontalHeaderLabels(["Hand", "Position", "Street", "You", "Policy", "Pot bb", "Est. cost"])
+        self.table.setHorizontalHeaderLabels(["Hand", "Position", "Street", "You", "Policy", "Pot bb", "Lost bb"])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -238,7 +238,7 @@ class ReviewWindow(QMainWindow):
             rows = [r for r in rows if r["position"] == pos and r["street"] == street]
             self.list_tag.setText(f"SPOTS YOU PLAYED DIFFERENTLY · {pos} · {STREET_NAMES[street].upper()}")
         else:
-            self.list_tag.setText("SPOTS YOU PLAYED DIFFERENTLY · LARGEST ESTIMATED COST FIRST")
+            self.list_tag.setText("SPOTS YOU PLAYED DIFFERENTLY · MOST VALUE LOST FIRST")
         self.rows = rows
         self.table.setRowCount(len(rows))
         for k, r in enumerate(rows):
@@ -292,9 +292,11 @@ class ReviewWindow(QMainWindow):
             lines.append("•  " + sid + " mixes here: " + ", ".join(f"{k} {v} in {len(MATRIX_DRAWS)}" for k, v in
                                                                    sorted(mix.items(), key=lambda x: -x[1])) + ".")
         if cost is not None:
-            lines.append(f"•  Estimated cost of your line on this street: {cost:.1f} bb (pot odds only).")
+            lines.append(f"•  Your line gave up about {cost:.1f} bb compared with the best action (T10's values)."
+                         if d.get("loss") is not None else
+                         f"•  Your line cost about {cost:.1f} bb on this street (pot odds only).")
         self.replay_why.setText("\n".join(lines))
-        others = [s for s in ("S55", "T05", "T04", "T06") if s != sid and s in REGISTRY]
+        others = [s for s in ("T10", "S55", "T07", "T04") if s != sid and s in REGISTRY]
         rows = self.coach.compare(data, others)
         self.replay_compare.setText("Others here:  " + "   ·   ".join(f"{r['id']} {r['title']}" for r in rows))
 

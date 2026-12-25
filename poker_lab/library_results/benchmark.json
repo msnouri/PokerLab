@@ -74,6 +74,27 @@
         "ci95": 20.87,
         "paired_vs_S55_bb_per_100": 51.91,
         "paired_ci95": 19.24
+      },
+      "T10": {
+        "hands": 24000,
+        "bb_per_100": 40.02,
+        "ci95": 17.79,
+        "paired_vs_S55_bb_per_100": -18.29,
+        "paired_ci95": 20.55
+      },
+      "T11": {
+        "hands": 24000,
+        "bb_per_100": 510.07,
+        "ci95": 46.97,
+        "paired_vs_S55_bb_per_100": 451.76,
+        "paired_ci95": 46.57
+      },
+      "T12": {
+        "hands": 24000,
+        "bb_per_100": 37.58,
+        "ci95": 17.5,
+        "paired_vs_S55_bb_per_100": -20.73,
+        "paired_ci95": 20.99
       }
     },
     "six_max_15bb": {
@@ -123,6 +144,27 @@
         "ci95": 6.38,
         "paired_vs_S55_bb_per_100": -0.32,
         "paired_ci95": 4.95
+      },
+      "T10": {
+        "hands": 24000,
+        "bb_per_100": 18.34,
+        "ci95": 4.95,
+        "paired_vs_S55_bb_per_100": 6.08,
+        "paired_ci95": 5.62
+      },
+      "T11": {
+        "hands": 24000,
+        "bb_per_100": 362.01,
+        "ci95": 7.24,
+        "paired_vs_S55_bb_per_100": 349.74,
+        "paired_ci95": 8.18
+      },
+      "T12": {
+        "hands": 24000,
+        "bb_per_100": 18.52,
+        "ci95": 4.99,
+        "paired_vs_S55_bb_per_100": 6.25,
+        "paired_ci95": 5.66
       }
     },
     "heads_up_100bb_vs_S55": {
@@ -172,6 +214,27 @@
         "ci95": 16.76,
         "paired_vs_S55_bb_per_100": 29.65,
         "paired_ci95": 19.72
+      },
+      "T10": {
+        "hands": 8000,
+        "bb_per_100": 3.08,
+        "ci95": 23.57,
+        "paired_vs_S55_bb_per_100": 3.08,
+        "paired_ci95": 23.72
+      },
+      "T11": {
+        "hands": 8000,
+        "bb_per_100": 444.26,
+        "ci95": 35.97,
+        "paired_vs_S55_bb_per_100": 444.26,
+        "paired_ci95": 38.98
+      },
+      "T12": {
+        "hands": 8000,
+        "bb_per_100": 3.99,
+        "ci95": 24.55,
+        "paired_vs_S55_bb_per_100": 3.99,
+        "paired_ci95": 24.81
       }
     },
     "heads_up_12bb_vs_S55": {
@@ -221,6 +284,27 @@
         "ci95": 5.46,
         "paired_vs_S55_bb_per_100": 14.67,
         "paired_ci95": 4.5
+      },
+      "T10": {
+        "hands": 8000,
+        "bb_per_100": 32.62,
+        "ci95": 6.83,
+        "paired_vs_S55_bb_per_100": 32.62,
+        "paired_ci95": 7.17
+      },
+      "T11": {
+        "hands": 8000,
+        "bb_per_100": 138.81,
+        "ci95": 5.95,
+        "paired_vs_S55_bb_per_100": 138.81,
+        "paired_ci95": 6.76
+      },
+      "T12": {
+        "hands": 8000,
+        "bb_per_100": 32.65,
+        "ci95": 6.84,
+        "paired_vs_S55_bb_per_100": 32.65,
+        "paired_ci95": 7.18
       }
     }
   }

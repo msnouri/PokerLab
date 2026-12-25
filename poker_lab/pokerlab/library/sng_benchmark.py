@@ -7,6 +7,10 @@ differently, so the pairing is partial). The result is the hero's share of
 the prize pool: 1/6 is break-even in a six-player sit and go.
 
     python -m pokerlab.library.sng_benchmark --tournaments 2000 --workers 2
+    python -m pokerlab.library.sng_benchmark --tournaments 2000 --candidates T10
+
+With --candidates, only those policies and S55 are played and merged into the
+existing results, after checking that S55 reproduces its recorded numbers.
 """
 import argparse
 import json
@@ -18,7 +22,7 @@ from ..strategies import baseline_strategies, selectable_strategies
 from ..tournament import Structure, run_sng
 
 OUT = Path(__file__).resolve().parents[2] / 'library_results' / 'sng_benchmark.json'
-CANDIDATES = ('S55', 'T01', 'T05', 'T06')
+CANDIDATES = ('S55', 'T01', 'T05', 'T06', 'T10', 'T11', 'T12')
 SEED = 12_000_000
 
 
@@ -42,18 +46,20 @@ def main():
     parser.add_argument('--tournaments', type=int, default=2000)
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--speed', default='turbo')
+    parser.add_argument('--candidates', default=None, help='Comma-separated ids to add to existing results')
     args = parser.parse_args()
+    chosen = CANDIDATES if not args.candidates else tuple(dict.fromkeys(['S55'] + args.candidates.split(',')))
     size = 100
-    jobs = [(c, s, min(size, args.tournaments - s), args.speed) for c in CANDIDATES
+    jobs = [(c, s, min(size, args.tournaments - s), args.speed) for c in chosen
             for s in range(0, args.tournaments, size)]
-    rows = {c: {} for c in CANDIDATES}
+    rows = {c: {} for c in chosen}
     with Pool(args.workers) as pool:
         for candidate, start, results in pool.imap_unordered(chunk, jobs):
             rows[candidate][start] = results
-    flat = {c: [r for s in sorted(rows[c]) for r in rows[c][s]] for c in CANDIDATES}
+    flat = {c: [r for s in sorted(rows[c]) for r in rows[c][s]] for c in chosen}
     base = [r['share'] for r in flat['S55']]
     out = {}
-    for c in CANDIDATES:
+    for c in chosen:
         shares = [r['share'] for r in flat[c]]
         mean, ci = stats(shares)
         row = {'tournaments': len(shares), 'prize_share': round(mean, 4), 'ci95': round(ci, 4),
@@ -66,6 +72,12 @@ def main():
             row.update(paired_vs_S55=round(d, 4), paired_ci95=round(dci, 4))
         out[c] = row
         print(c, row, flush=True)
+    if args.candidates and OUT.exists():
+        previous = json.loads(OUT.read_text())['results']
+        if previous['S55'] != out['S55']:
+            raise SystemExit('S55 did not reproduce its recorded result; rerun every candidate.')
+        out = {**previous, **out}
+    out = {c: out[c] for c in CANDIDATES if c in out}
     s = Structure(6, args.speed)
     OUT.write_text(json.dumps({
         'schema_version': 1, 'tournaments': args.tournaments, 'seed': SEED,

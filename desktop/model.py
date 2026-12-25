@@ -106,6 +106,11 @@ def normalize_context(data):
                     or sum(payouts) > 1 + 1e-9):
         raise ValueError("Payouts must be prize shares between 0 and 1 that sum to at most 1.")
     data["payouts"] = tuple(float(v) for v in payouts)
+    reads = tuple(tuple(r) for r in data.get("reads", ()) or ())
+    if reads and (len(reads) != players or any(len(r) not in (0, 14) or any(
+            isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in r) for r in reads)):
+        raise ValueError("Reads must hold 14 non-negative counts, or none, for every seat.")
+    data["reads"] = reads
     return data
 
 

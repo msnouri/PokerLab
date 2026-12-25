@@ -28,7 +28,7 @@ FORMATS={
  'heads_up_100bb_vs_S55':dict(players=2,depth=100,field='S55'),
  'heads_up_12bb_vs_S55':dict(players=2,depth=12,field='S55'),
 }
-CANDIDATES=('S55','T01','T02','T03','T04','T05','T07')
+CANDIDATES=('S55','T01','T02','T03','T04','T05','T07','T10','T11','T12')
 
 
 def chunk(args):

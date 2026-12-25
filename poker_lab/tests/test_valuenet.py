@@ -1,0 +1,449 @@
+import gc
+import json
+import random
+import tempfile
+import unittest
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+
+from pokerlab.agent import CARD_TEXT, ECARDS, Agent, Observation, equity
+from pokerlab.engine import AUTOMATIONS, PK_CARDS, play_hand
+from pokerlab.library import learned
+from pokerlab.ranges import class_index, class_name
+from pokerlab.strategies import baseline_strategies, selectable_strategies
+from pokerlab.tournament import icm
+from pokerlab.valuenet import features as F
+from pokerlab.valuenet import native
+from pokerlab.valuenet.net import DEEP, HERE, MARGINS, near_best, network, room
+
+REGISTRY = {s.id: s for s in selectable_strategies()}
+COMBOS = np.array([6 if len(class_name(c)) == 2 else 4 if class_name(c)[2] == 's' else 12 for c in range(169)]) / 1326
+SHOVEY = [REGISTRY[f'S{i:02d}'] for i in range(1, 81, 3)] + baseline_strategies('mixed')
+
+
+def observation(raw, **changes):
+    return Observation(**{k: tuple(v) if isinstance(v, list) else v for k, v in {**raw, **changes}.items()})
+
+
+def opening(seat, players=6, depth=100, hole=('As', 'Kd'), **changes):
+    """Everyone in front of `seat` has folded. Seat 0 is the small blind (the big blind heads-up)."""
+    bb = 20
+    small, big = (0, 1) if players > 2 else (1, 0)
+    bets = [0] * players
+    bets[small], bets[big] = bb // 2, bb
+    stacks = [depth * bb - b for b in bets]
+    acted = [s for s in list(range(2, players)) + [0, 1] if players > 2][:0 if players == 2 else (seat - 2) % players]
+    history = tuple((s, 0, 'fold', 0, bb - bets[s], 30, 0, stacks[s], players - k) for k, s in enumerate(acted))
+    return Observation(hole, (), seat, players, players - len(acted), stacks[seat], bb, 30, bb - bets[seat], bets[seat],
+                       2 * bb, depth * bb, seat / max(1, players - 1), 0, False, False, history=history,
+                       stacks=tuple(stacks), bets=tuple(bets), **changes)
+
+
+def shares(o, soft=False):
+    """How often T10, or T11 when `soft`, raises, calls and folds over all 1,326 hands in this spot."""
+    p = COMBOS @ learned.preflop_choices(o, soft)[2]
+    return float(p[2:].sum()), float(p[1]), float(p[0])
+
+
+class ValueNetworkTests(unittest.TestCase):
+    def test_every_action_is_legal_and_chips_are_conserved(self):
+        rng = random.Random(4)  # the engine raises on an illegal action or a chip that goes missing
+        for hand in range(60):
+            n = rng.choice((2, 3, 4, 6))
+            table = [REGISTRY[rng.choice(('T10', 'T11', 'T12', 'S55'))] for _ in range(n)]
+            pay = rng.choice(((), (), (.65, .35), (1.,)))
+            result = play_hand(table, [20 * rng.randint(3, 220) for _ in range(n)], 20, 40_000 + hand, payouts=pay,
+                               tournament=bool(pay))
+            self.assertEqual(sum(result['net']), 0)
+
+    def test_t11_takes_the_best_action_and_t10_stays_close_to_it(self):
+        result = play_hand([REGISTRY['S55']] * 6, [2000] * 6, 20, 77, trace=True)
+        for raw in result['observations']:
+            o = observation(raw)
+            for sid, soft in (('T10', False), ('T11', True)):
+                agent = Agent(REGISTRY[sid])
+                action, amount = agent.decide(o, .5)
+                rows = agent.last_details['values']
+                self.assertEqual({r['value'] for r in rows if r['action'] == 'fold'} or {0.}, {0.})
+                self.assertAlmostEqual(sum(r['probability'] for r in rows), 1, places=6)
+                best = max(r['value'] for r in rows)
+                slack = 0 if soft else room(best, (o.pot + o.to_call) / o.big_blind, 0) + 1e-6
+                self.assertTrue(all(r['value'] >= best - slack for r in rows if r['probability'] > 0))
+                self.assertEqual(learned.action_loss(o, action, amount, soft), 0)
+                for r in rows:
+                    self.assertGreaterEqual(learned.action_loss(o, r['action'], r['raise_to'] or 0, soft), 0)
+
+    def test_t10_follows_the_balanced_player_unless_the_values_object(self):
+        values = np.array([[0., .1, -9., .2, -9., .12, -9., -9., -9.]])
+        mix = np.array([[.5, .3, 0., .2, 0., 0., 0., 0., 0.]])
+        strange, known = MARGINS
+        self.assertAlmostEqual(room(2., 1., 0.), 3 * strange)
+        self.assertAlmostEqual(room(2., 1., 1.), 3 * known)
+        self.assertAlmostEqual(room(-1., 1., .5), (strange + known) / 2)
+        np.testing.assert_allclose(near_best(values, mix, 1.), mix)
+        np.testing.assert_allclose(near_best(values, mix, .3), [[0., .6, 0., .4, 0., 0., 0., 0., 0.]])
+        np.testing.assert_allclose(near_best(values, mix[:, ::-1], 0.), np.eye(9)[[3]])  # nothing left of the mix
+        o = opening(2)
+        legal, q, p, _ = learned.preflop_choices(o)
+        balanced = learned.preflop_mix(o)
+        same = np.abs(p - balanced).max(1) < 1e-9
+        self.assertGreater(COMBOS[same].sum(), .5)
+        best = q.max(1)
+        kept = np.where(balanced > 0, q, np.inf).min(1) >= best - room(best, (o.pot + o.to_call) / o.big_blind, 0)
+        np.testing.assert_array_equal(same[kept], True)
+        self.assertEqual({k for k in range(9) if p[:, k].any()} - set(legal), set())
+
+    def test_t10_does_not_bet_far_beyond_the_pot(self):
+        seen = set()
+        for hand in range(25):
+            for raw in play_hand([REGISTRY['S55']] * 6, [1500] * 6, 20, 300 + hand, trace=True)['observations']:
+                o = observation(raw)
+                pot, folded = o.pot + o.to_call, {r[0] for r in o.history if r[2] == 'fold'}
+                sizes, every = ({r['raise_to'] for r in learned.choices(o, soft) if r['action'] == 'raise'} for soft in (0, 1))
+                self.assertLessEqual(max(sizes - {o.max_raise_to}, default=0), max(o.min_raise_to or 0, o.bet + o.to_call + pot))
+                if 8 in F.menu(o):
+                    deep = F.effective(o, folded) > DEEP * pot
+                    self.assertEqual(o.max_raise_to in sizes, not deep)
+                    self.assertIn(o.max_raise_to, every)
+                    seen.add((bool(o.board), deep))
+        self.assertLessEqual({(False, True), (False, False), (True, False)}, seen)
+
+    def test_a_record_makes_t10_leave_the_mix_sooner_and_does_not_reach_t12(self):
+        o = opening(5)
+        self.assertEqual(F.familiarity(F.features(o)[0]), 0)
+        reads = tuple((75, 20, 15, 3, 60, 10, 12, 60, 80, 8, 8, 60, 24, 6) if s < 2 else F.NO_READS for s in range(6))
+        known = observation(o.__dict__, reads=reads)
+        self.assertAlmostEqual(F.familiarity(F.features(known)[0]), .75)  # only the blinds are still in the hand
+        self.assertLess(room(1., 1., .75), room(1., 1., 0.))
+        np.testing.assert_array_equal(learned.preflop_mix(known), learned.preflop_mix(o))
+        self.assertEqual(learned.action_mix(known), learned.action_mix(o))
+
+    def test_opening_ranges_are_ordered_like_poker(self):
+        played = [1 - shares(opening(seat))[2] for seat in (2, 5)]
+        self.assertTrue(.08 < played[0] < .4 and played[0] + .05 < played[1] < .8, played)
+        _, q, _, unit = learned.preflop_choices(opening(2))
+        self.assertEqual(unit, 'bb')
+        value = {class_name(c): q[c][1:6].max() for c in range(169)}
+        self.assertEqual(max(value, key=value.get), 'AA')
+        for better, worse in (('AA', 'TT'), ('AKs', 'AJo'), ('AKo', 'K9o'), ('77', '72o'), ('KQs', 'J4o')):
+            self.assertGreater(value[better], value[worse], (better, worse))
+        self.assertLess(value['72o'], 0)
+        self.assertGreater(learned.action_loss(opening(2, hole=('As', 'Ad')), 'fold'), 1)
+        self.assertGreater(learned.action_loss(opening(2, hole=('7s', '2d')), 'raise', 60), 0)
+
+    def test_records_of_earlier_hands_change_the_plan(self):
+        # Two blinds who folded to nearly everything in 300 hands, against two who never folded.
+        tight = (300, 24, 15, 3, 60, 10, 12, 60, 80, 8, 8, 60, 24, 6)
+        station = (300, 240, 9, 3, 60, 5, 12, 10, 300, 20, 260, 14, 240, 150)
+        o = opening(5)
+        plans = [learned.preflop_choices(observation(o.__dict__, reads=(r, r) + (F.NO_READS,) * 4))
+                 for r in (tight, station, F.NO_READS)]
+        for one, two in ((0, 1), (0, 2), (1, 2)):
+            self.assertGreater(COMBOS @ np.abs(plans[one][2] - plans[two][2]).sum(1) / 2, .05)
+        # Against players who call with anything, strong hands win more than against players who fold.
+        aces = [class_name(c) for c in range(169)].index('AA')
+        self.assertGreater(plans[1][1][aces][1:6].max(), plans[0][1][aces][1:6].max() + 2)
+
+    def test_the_exploiter_plays_more_hands_and_every_size(self):
+        for seat in (2, 5):
+            self.assertLess(shares(opening(seat), soft=True)[2], shares(opening(seat))[2])
+        o = opening(2, hole=('As', 'Ad'))
+        sizes = {soft: {r['name'] for r in learned.action_values(o, soft)} for soft in (False, True)}
+        self.assertEqual(sizes[True] - sizes[False], {'raise_150', 'raise_250'})
+        self.assertLess(learned.action_loss(o, 'raise', 145), 5)  # large raises by others are judged by their own value
+
+    def test_missing_public_facts_fall_back(self):
+        o = observation(opening(2).__dict__, stacks=(), bets=(), history=())
+        for sid in ('T10', 'T12'):
+            agent = Agent(REGISTRY[sid])
+            self.assertIn(agent.decide(o, .5)[0], ('fold', 'call', 'raise'))
+            self.assertEqual(agent.last_details['policy_path'], 'fallback_stacks_unknown')
+        self.assertIsNone(learned.action_loss(o, 'fold'))
+
+    def test_the_balanced_player_mixes_and_the_draw_picks_from_the_mix(self):
+        agent = Agent(REGISTRY['T12'])
+        o = opening(5, hole=('9s', '8d'))
+        rows = learned.action_mix(o)
+        self.assertAlmostEqual(sum(r['probability'] for r in rows), 1, places=6)
+        seen = {}
+        for k in range(200):
+            action = agent.decide(o, (k + .5) / 200)
+            seen[action] = seen.get(action, 0) + 1 / 200
+        self.assertEqual(agent.last_details['distribution'], rows)
+        for r in rows:
+            self.assertAlmostEqual(seen.get((r['action'], r['raise_to'] or 0), 0), r['probability'], delta=.011)
+        p = learned.preflop_mix(opening(2))
+        names = [class_name(c) for c in range(169)]
+        self.assertGreater(p[names.index('AA'), 1:].sum(), .99)
+        self.assertGreater(p[names.index('72o'), 0], .95)
+        opened, button = (float((COMBOS[:, None] * learned.preflop_mix(opening(seat)))[:, 1:].sum()) for seat in (2, 5))
+        self.assertTrue(.08 < opened < .3 and opened + .1 < button < .75, (opened, button))
+
+    def test_prizes_use_their_own_network(self):
+        o = opening(2, depth=12, payouts=(.65, .35))
+        rows = learned.action_values(o)
+        self.assertEqual({r['unit'] for r in rows}, {'prize'})
+        self.assertTrue(all(abs(r['value']) < 1 for r in rows))
+        self.assertEqual(learned.action_values(opening(1, players=2, payouts=(1.,)))[0]['unit'], 'bb')
+
+    def test_weights_are_small_and_documented(self):
+        for name, inputs in (('weights.npz', F.CASH), ('exploiter.npz', F.CASH), ('balanced.npz', F.CASH),
+                             ('tournament.npz', F.DENSE), ('exploiter_prizes.npz', F.DENSE), ('balanced_prizes.npz', F.DENSE)):
+            net = network(name)
+            self.assertLess(Path(HERE, name).stat().st_size, 600_000)
+            self.assertGreater(net.meta['states'], 1_000_000)
+            self.assertEqual(net.inputs, inputs)
+
+
+@unittest.skipUnless(native.compiler(), 'needs a C compiler')
+class NativeSimulatorTests(unittest.TestCase):
+    """sim.c is only used for training, so it has to agree with the engine and policies the app uses."""
+
+    def test_hand_values_order_like_eval7(self):
+        import eval7
+        rng, lib = random.Random(5), native.lib()
+        for count in (5, 6, 7):
+            values = []
+            for _ in range(3000):
+                cards = rng.sample(range(52), count)
+                values.append((lib.api_eval(native._ptr(np.array(cards, dtype=np.uint8)), count),
+                               eval7.evaluate([ECARDS[CARD_TEXT[c]] for c in cards])))
+            values.sort()
+            for (a, x), (b, y) in zip(values, values[1:]):
+                self.assertTrue((a == b) == (x == y) and x <= y)
+
+    def test_random_hands_replay_like_pokerkit(self):
+        from pokerkit import NoLimitTexasHoldem
+        odd_chips = 0
+        for seed in range(400):
+            rng = random.Random(seed)
+            n, bb, low = rng.randint(2, 6), 20, rng.choice((5, 40, 400))
+            stacks = [rng.randint(low, low * rng.choice((2, 20))) for _ in range(n)]
+            state = NoLimitTexasHoldem.create_state(AUTOMATIONS, True, 0, (bb // 2, bb), bb, stacks, n)
+            order = list(CARD_TEXT)
+            rng.shuffle(order)
+            state.deck_cards = deque(PK_CARDS[c] for c in order)
+            for i in range(n):
+                state.deal_hole(2, i)
+            history, steps, wild = [], [], rng.random()
+            while state.status:
+                can = state.can_complete_bet_or_raise_to()
+                lo, hi = (state.min_completion_betting_or_raising_to_amount,
+                          state.max_completion_betting_or_raising_to_amount) if can else (-1, -1)
+                call, who, x = state.checking_or_calling_amount, state.actor_index, rng.random()
+                steps.append((who, call, state.total_pot_amount, lo, hi))
+                if can and x < .25 + .3 * wild:
+                    amount = rng.choice((lo, hi, rng.randint(lo, hi), min(hi, lo * 2)))
+                    state.complete_bet_or_raise_to(amount)
+                    history.append((who, 0, 'raise', amount))
+                elif call and x > .85:
+                    state.fold()
+                    history.append((who, 0, 'fold', 0))
+                else:
+                    state.check_or_call()
+                    history.append((who, 0, 'call', 0))
+            board = [repr(c) for cards in state.board_cards for c in cards]
+            board += [c for c in order[2 * n:] if c not in board][:5 - len(board)]
+            count, got, final = native.replay(stacks, bb, [order[2 * i:2 * i + 2] for i in range(n)], board, history)
+            self.assertEqual([tuple(map(int, g)) for g in got], steps)
+            self.assertEqual(int(final.sum()), sum(state.stacks))
+            gap = max(abs(int(a) - b) for a, b in zip(final, state.stacks))
+            self.assertLessEqual(gap, 2)  # who gets the odd chip of a split pot may differ
+            odd_chips += gap > 0
+        self.assertLessEqual(odd_chips, 4)
+
+    def test_heuristic_opponents_decide_as_in_python(self):
+        rng = random.Random(3)
+        pool = SHOVEY + [REGISTRY['T02'], REGISTRY['T03']]
+        checked = 0
+        for hand in range(100):
+            n = rng.choice((2, 3, 6))
+            result = play_hand([rng.choice(pool) for _ in range(n)], [20 * rng.randint(5, 200) for _ in range(n)], 20,
+                               500_000 + hand, trace=True, tournament=rng.random() < .2)
+            for raw in result['observations']:
+                o, s, draw = observation(raw), rng.choice(pool), rng.random()
+                action, amount = Agent(s).decide(o, draw)
+                eq = equity(tuple(sorted(o.hole)), o.board, o.active - 1)
+                self.assertEqual(native.decide(s, o, eq, draw), (action, amount if action == 'raise' else 0), s.id)
+                checked += 1
+        self.assertGreater(checked, 300)
+
+    def test_features_match_the_python_twin(self):
+        rng = random.Random(8)
+        sampled = [191, 192, 193, 194]  # Monte Carlo estimates, compared on average
+        gaps = []
+        for hand in range(60):
+            n, bb = rng.choice((2, 3, 4, 5, 6)), rng.choice((20, 50, 150))
+            stacks = [bb * rng.randint(3, 200) for _ in range(n)]
+            pay = rng.choice(((), (.65, .35), (1.,)))
+            result = play_hand([rng.choice(SHOVEY) for _ in range(n)], stacks, bb, 700_000 + hand, trace=True,
+                               payouts=pay)
+            reads = [tuple(60 * (k == 0) + rng.randint(0, 60) for k in range(14)) for _ in range(n)]
+            used = set(result['board']).union(*result['holes'])
+            board = result['board'] + [c for c in CARD_TEXT if c not in used][:5 - len(result['board'])]
+            for raw in result['observations']:
+                o = observation(raw, reads=tuple(reads))
+                seat, x, mask, amounts, unit = native.features_at(stacks, bb, result['holes'], board, o.history,
+                                                                  reads + [F.NO_READS] * (6 - n), pay)
+                y, cls = F.features(o)
+                self.assertEqual((seat, cls), (o.seat, class_index(*o.hole)))
+                exact = np.delete(np.arange(F.DENSE), sampled)
+                np.testing.assert_allclose(x[exact], y[exact], atol=2e-6)
+                self.assertEqual(F.menu(o), {k: int(amounts[k]) for k in range(9) if mask >> k & 1})
+                self.assertAlmostEqual(unit / F.unit(o), 1, places=6)
+                if o.board:
+                    gaps.append((x - y)[sampled])
+        self.assertLess(np.abs(np.mean(gaps, axis=0)).max(), .01)
+        self.assertLess(np.abs(gaps).max(), .15)
+
+    def test_network_and_icm_match_numpy(self):
+        import ctypes
+        net = network('weights.npz')
+        twin = native.NativeNet(net.w)
+        x = np.zeros(native.DENSE, dtype=np.float32)
+        x[:net.inputs] = np.random.default_rng(1).random(net.inputs)
+        q = np.zeros(native.NACT, dtype=np.float32)
+        native.lib().api_forward(ctypes.byref(twin.struct), native._ptr(x), 17, native._ptr(q))
+        np.testing.assert_allclose(q, net.values(x[:net.inputs], 17), atol=1e-4)
+        for stacks in ([1500] * 6, [100, 2000, 3000, 900], [5000, 4000], [10, 20, 8970]):
+            for i, share in enumerate(icm(stacks, (.65, .35))):
+                self.assertAlmostEqual(native.table_value(None, stacks, i, 3, 'turbo', (.65, .35)), share, places=9)
+
+    def test_policies_keep_their_weights_alive(self):
+        w = network('weights.npz').w
+        kept = native.net_policy(native.NativeNet(w))
+        expected = native.match(kept, [kept], 2, 100, 500, 5)
+        copies = native.array([native.net_policy(native.NativeNet({k: v.copy() for k, v in w.items()}))])
+        gc.collect()
+        junk = [np.random.rand(256, 256).astype(np.float32) for _ in range(50)]
+        self.assertTrue(np.array_equal(native.match(kept, [copies[0]], 2, 100, 500, 5), expected))
+        self.assertEqual(len(junk), 50)
+
+    def test_native_results_agree_with_the_benchmark(self):
+        path = Path(__file__).resolve().parents[1] / 'library_results' / 'benchmark.json'
+        official = json.loads(path.read_text())['results']['heads_up_100bb_vs_S55']['T03']
+        s55, t03 = (native.policy(REGISTRY[k]) for k in ('S55', 'T03'))
+        gap = (native.match(t03, [s55], 2, 100, 60_000, 7) - native.match(s55, [s55], 2, 100, 60_000, 7)).mean(1) * 100
+        error = 1.96 * gap.std() / len(gap) ** .5
+        self.assertLess(abs(gap.mean() - official['paired_vs_S55_bb_per_100']), official['paired_ci95'] + error)
+
+    def test_t10_to_t12_act_the_same_in_both_languages(self):
+        rng, seen = random.Random(6), {'T10': [], 'T11': [], 'T12': []}
+        nets = {name: native.NativeNet(network(name).w, fold=name not in ('weights.npz', 'exploiter.npz')) for name in
+                ('weights.npz', 'exploiter.npz', 'balanced.npz', 'tournament.npz', 'exploiter_prizes.npz', 'balanced_prizes.npz')}
+        for hand in range(12):
+            pay = (.65, .35) if hand % 2 else ()
+            values, bots, mix = (nets[k] for k in (('tournament.npz', 'exploiter_prizes.npz', 'balanced_prizes.npz') if pay else
+                                                   ('weights.npz', 'exploiter.npz', 'balanced.npz')))
+            policy = {'T10': native.net_policy(values, base=mix), 'T11': native.net_policy(bots, soft=True),
+                      'T12': native.average_policy(mix)}
+            reads = tuple(tuple(60 * (k == 0) + rng.randint(0, 60) for k in range(14)) if hand % 3 else F.NO_READS
+                          for _ in range(6))
+            result = play_hand([REGISTRY['S55']] * 6, [1500] * 6, 20, 900 + hand, trace=True, payouts=pay)
+            used = set(result['board']).union(*result['holes'])
+            board = result['board'] + [c for c in CARD_TEXT if c not in used][:5 - len(result['board'])]
+            for raw in result['observations']:
+                o = observation(raw, reads=reads)
+                if o.board:
+                    continue  # after the flop the two sides sample their equities separately
+                for sid, rows in (('T10', learned.choices(o)), ('T11', learned.choices(o, True)), ('T12', learned.action_mix(o))):
+                    expected = np.zeros(9)
+                    for r in rows:
+                        if r['probability'] > 0:
+                            k = {'fold': 0, 'call': 1}.get(r['action']) if r['action'] != 'raise' else \
+                                next(i for i, amount in F.menu(o).items() if i > 1 and amount == r['raise_to'])
+                            expected[k] = r['probability']
+                    got = native.mix_at(policy[sid], o, [1500] * 6, result['holes'], board)
+                    np.testing.assert_allclose(got, expected, atol=.012, err_msg=sid)
+                    seen[sid].append(got.max())
+        self.assertGreater(len(seen['T10']), 30)
+        self.assertLess(min(seen['T12']), .95)  # some of these spots really are mixed
+        self.assertEqual(min(seen['T11']), 1)
+
+    def test_regret_matching_learns_to_fold_the_worst_hands(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from pokerlab.valuenet.learner import SIZES, Learner, init
+        from pokerlab.valuenet.selfplay import regret_mix
+        rng = np.random.default_rng(2)
+        learner = Learner(init(SIZES, rng), 40_000, rng, rate=.05, fold=True)
+        cfg = native.Config(max_session=1, max_warm=0, explore=.1, hu_share=1., short_share=0., equal_share=1.,
+                            tough_share=1., soft_share=0., keep_preflop=1., anonymous=1., fixed_players=2, fixed_depth=10)
+        for r in range(6):
+            me = native.array([native.regret_policy(native.NativeNet(learner.average, fold=True))])
+            learner.collect(ThreadPoolExecutor(2), 2, lambda k, n: native.generate(me[0], me, me, cfg, r * 8 + k, n), 20_000)
+            learner.fit(60, 1024, 1e-3)
+        self.assertEqual(learner.buffer.count, 40_000)
+        # Facing an all-in at 10 big blinds: aces call and seven-deuce folds.
+        rows = []
+        for hole in (('As', 'Ad'), ('7s', '2d')):
+            o = Observation(hole, (), 0, 2, 2, 180, 20, 220, 180, 20, None, None, 0., 1, False, False,
+                            history=((1, 0, 'allin', 200, 10, 30, 0, 190, 2),), stacks=(180, 0), bets=(20, 200))
+            x, cls = F.features(o)
+            rows.append(regret_mix(learner.average, x[None, :F.CASH], np.array([cls]), np.array([0b11]))[0])
+        self.assertGreater(rows[0][1], .9)
+        self.assertGreater(rows[1][0], .9)
+
+    def test_a_critic_sees_only_what_hands_really_brought_in(self):
+        mix = native.NativeNet(network('balanced.npz').w, fold=True)
+        player = native.average_policy(mix)
+        field = native.array([player])
+        cfg = native.Config(max_session=1, max_warm=0, explore=0., hu_share=1., short_share=0., equal_share=1.,
+                            tough_share=1., soft_share=0., keep_preflop=1., anonymous=1., fixed_players=2, fixed_depth=50)
+        x, _, mask, y, info = native.generate(player, field, field, cfg, 3, 20_000)
+        self.assertEqual(set(mask[:-20].tolist()), {1 << 2})
+        self.assertFalse(y[:, [0, 1, 3, 4, 5, 6, 7, 8]].any())
+        first = np.abs(x[:, 22] - np.log1p(1.5) / 5) < .001  # the small blind before anyone has acted
+        back = (y[:, 2] * info[:, 0])[first & (mask > 0)]
+        self.assertGreater(len(back), 3000)
+        self.assertLessEqual(np.abs(back).max(), 50.5 + 1e-3)
+        self.assertTrue(-.5 < back.mean() < 1.5, back.mean())  # playing on is worth about as much as folding or more
+        # A critic that calls every later spot worthless: a limp then loses exactly the half blind it costs.
+        nothing = native.NativeNet({k: np.zeros_like(v) for k, v in network('balanced.npz').w.items()}, fold=True)
+        cfg.cut = 1.
+        hero = native.net_policy(native.NativeNet(network('weights.npz').w), critic=nothing)
+        x, _, _, y, info = native.generate(hero, field, field, cfg, 4, 4000)
+        first = np.abs(x[:, 22] - np.log1p(1.5) / 5) < .001
+        np.testing.assert_allclose((y[:, 1] * info[:, 0])[first], -.5, atol=1e-5)
+
+    def test_a_network_learns_an_action_mix(self):
+        from pokerlab.valuenet.learner import SIZES, Learner, init
+        rng = np.random.default_rng(3)
+        learner = Learner(init(SIZES, rng), 20_000, rng, rate=.05, fold=True, mix=True)
+        x = rng.random((20_000, F.CASH)).astype(np.float16)
+        y = np.zeros((20_000, 9), dtype=np.float32)
+        y[:, 0], y[:, 1], y[:, 5] = .2, .3 + .4 * (x[:, 0] > .5), .5 - .4 * (x[:, 0] > .5)
+        learner.store(x, np.zeros(20_000, dtype=np.uint8), np.full(20_000, 0b100011, dtype=np.uint16), y)
+        learner.fit(300, 1024, 1e-3)
+        from pokerlab.valuenet.net import Network
+        p = Network(learner.average, learned_fold=True).mix(x[:2000].astype(np.float32), np.zeros(2000, dtype=int), (0, 1, 5))
+        self.assertLess(np.abs(p - y[:2000]).mean(), .02)
+
+    def test_one_round_of_training_already_beats_its_teacher(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from pokerlab.valuenet import learner as train
+        rng = np.random.default_rng(1)
+        s55 = native.policy(REGISTRY['S55'])
+        pool = native.array([s55])
+        cfg = native.Config(max_session=1, max_warm=0, explore=.12, hu_share=1., short_share=0., equal_share=1.,
+                            tough_share=0., soft_share=0., keep_preflop=.6, anonymous=1., fixed_players=2, fixed_depth=100)
+        learner = train.Learner(train.init(train.SIZES, rng), 60_000, rng, rate=.02)
+        learner.collect(ThreadPoolExecutor(2), 2, lambda k, n: native.generate(s55, pool, None, cfg, 5 + k, n), 60_000)
+        self.assertEqual(learner.buffer.count, 60_000)
+        rows = learner.buffer.batch(rng, 20_000)
+        before = train.gradients(learner.average, *rows)[0]
+        learner.fit(220, 2048, 1e-3)
+        self.assertLess(train.gradients(learner.average, *rows)[0], .97 * before)
+        trained = native.net_policy(native.NativeNet(learner.average), soft=True)
+        self.assertGreater(native.match(trained, [s55], 2, 100, 20_000, 77).mean(), 0)
+        with tempfile.TemporaryDirectory() as folder:
+            w = learner.average
+            train.save(folder + '/w.npz', w, {'states': 1})
+            again, meta = train.load(folder + '/w.npz')
+            self.assertEqual(meta, {'states': 1})
+            self.assertTrue(all(np.allclose(again[k], w[k], atol=2e-3) for k in w))
+
+
+if __name__ == '__main__':
+    unittest.main()

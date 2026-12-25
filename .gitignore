@@ -13,3 +13,6 @@ upstream/
 *.fdb_latexmk
 *.synctex.gz
 .DS_Store
+# Half-way results of the self-play training, needed only to continue it.
+*_advantages.npz
+*_critic.npz

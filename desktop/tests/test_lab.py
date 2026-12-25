@@ -11,7 +11,8 @@ from unittest.mock import patch
 from PySide6.QtWidgets import QApplication
 from desktop.labmodel import (LabTable, Coach, STRATEGIES, REGISTRY, DEPTHS, RANDOM, PRESETS, RANDOM_POOL, PREVIEWS,
                               autoplay, bet_presets, draft_matrix, grade, explain, hud_numbers, preview_data,
-                              refresh_custom)
+                              policy_share, reasons, refresh_custom, value_rows)
+from desktop.model import validate
 
 refresh_custom()
 
@@ -110,6 +111,54 @@ class LabModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             LabTable(depth_bb=33)
 
+    def test_value_networks_say_what_each_action_is_worth(self):
+        data = LabTable(seed=4).view()['observation']
+        coach = Coach(seed=2)
+        for sid in ('T10', 'T11'):
+            result = coach.advise(data, sid)
+            rows = value_rows(data, result)
+            self.assertIn(result['title'], {r['title'] for r in rows if r['share']})
+            self.assertEqual([r['value'] for r in rows], sorted((r['value'] for r in rows), reverse=True))
+            self.assertIn('fold', {r['kind'] for r in rows})
+            self.assertLessEqual(len(rows), 5)
+            self.assertRegex(result['reasons'][0], r'^((Raising|Calling|Folding|Checking) (is worth .* more than \w+|looks .* '
+                                                   r'better, too little .* the balanced play)|A close decision, so it mixes)\.$')
+            matrix = coach.matrix(data, sid)
+            mine = next(c for row in matrix['cells'] for c in row if c['hand'] == explain(data)['hand'])
+            for kind in ('raise', 'call', 'fold'):
+                share = sum(d['probability'] for d in result['policy_details']['distribution'] if d['action'] == kind)
+                self.assertAlmostEqual(mine[kind], share, places=5)
+            self.assertTrue(all(' bb' in c['note'] for row in matrix['cells'] for c in row))
+            self.assertTrue(all(abs(c['raise'] + c['call'] + c['fold'] - 1) < 1e-5 for row in matrix['cells'] for c in row))
+        call = coach.advise(data, 'T10') | {'action': 'call'}
+        call['policy_details'] = call['policy_details'] | {
+            'distribution': [{'action': 'call', 'raise_to': None, 'probability': 1.}],
+            'values': [{'action': a, 'raise_to': None, 'value': v, 'unit': 'prize'} for a, v in (('fold', 0.), ('call', -.004))]}
+        self.assertEqual(reasons(explain(data), call)[0], 'Folding looks 0.40% better, too little for a pot this size '
+                                                          'to leave the balanced play.')
+        call['policy_details']['values'][1]['value'] = .021
+        self.assertEqual(reasons(explain(data), call)[0], 'Calling is worth +2.1% more than folding.')
+        self.assertEqual(value_rows(data, coach.advise(data, 'S55')), [])
+        mixed = coach.advise(data, 'T12')
+        self.assertAlmostEqual(sum(d['probability'] for d in mixed['policy_details']['distribution']), 1, places=5)
+        self.assertRegex(mixed['reasons'][0], r'^(Always (folds|raises|calls|checks) here|With this hand it .* of the time)\.$')
+        cells = [c for row in coach.matrix(data, 'T12')['cells'] for c in row]
+        self.assertTrue(all(abs(c['raise'] + c['call'] + c['fold'] - 1) < 1e-5 for c in cells))
+        self.assertTrue(any(.05 < c['raise'] < .95 for c in cells))
+
+    def test_every_players_record_reaches_the_policies(self):
+        table, coach = LabTable(seed=3), Coach(seed=3)
+        autoplay(table, coach, 'S55', 12)
+        while not table.view()['pending']:
+            table.new_hand()
+        data = table.view()['observation']
+        self.assertEqual({len(r) for r in data['reads']}, {14})
+        self.assertGreaterEqual(min(r[0] for r in data['reads']), 12)
+        self.assertEqual(validate(data).reads, data['reads'])
+        for bad in (data['reads'][:5], ((1,) * 13,) * 6, ((-1,) * 14,) * 6, ((.5,) * 14,) * 6):
+            with self.assertRaises(ValueError):
+                validate({**data, 'reads': bad})
+
     def test_every_selectable_policy_returns_legal_advice_and_a_full_matrix(self):
         table = LabTable(seed=4)
         data = table.view()['observation']
@@ -160,6 +209,15 @@ class LabModelTests(unittest.TestCase):
         self.assertEqual(grade('call', 0, raise_), 'differs')
         self.assertEqual(grade('call', 0, {'action': 'check', 'raise_to': None}), 'match')
         self.assertEqual(grade('fold', 0, {'action': 'fold', 'raise_to': None}), 'match')
+
+    def test_a_policy_that_mixes_accepts_every_action_it_takes(self):
+        mix = [{'action': 'raise', 'raise_to': 50, 'probability': .6}, {'action': 'call', 'raise_to': None, 'probability': .35},
+               {'action': 'fold', 'raise_to': None, 'probability': .05}]
+        result = {'action': 'raise', 'raise_to': 50, 'policy_details': {'distribution': mix}}
+        self.assertEqual([grade(*move, result) for move in (('raise', 55), ('raise', 200), ('call', 0), ('fold', 0))],
+                         ['match', 'size', 'match', 'differs'])
+        self.assertAlmostEqual(policy_share('check', 0, result), .35)
+        self.assertEqual(policy_share('raise', 200, result), 0)
 
     def test_autoplay_is_fast_enough_for_the_watch_mode(self):
         table = LabTable(seed=5)
@@ -300,12 +358,28 @@ class LabWindowTests(unittest.TestCase):
     def test_opens_with_a_live_decision_all_policies_and_a_range(self):
         w = self.window
         self.assertEqual(w.strategy.count(), len(STRATEGIES))
-        self.assertEqual(w.sid(), 'S55')
+        self.assertEqual(w.sid(), 'T10')
         self.assertTrue(w.view['pending'])
         self.assertIsNotNone(w.advice)
         self.assertIsNotNone(w.grid.matrix)
         self.assertEqual(w.compare_box.count(), len(w.pinned))
         self.assertFalse(w.grab().isNull())
+
+    def test_value_chart_replaces_the_facts_when_the_coach_values_its_actions(self):
+        w = self.window
+        self.assertTrue(w.values.isVisible())
+        self.assertFalse(w.why.isVisible())
+        self.assertIn(w.advice['title'], {r['title'] for r in w.values.rows if r['share']})
+        w.set_mode('quiz')
+        self.assertFalse(w.values.isVisible())
+        never = next(r for r in w.advice['policy_details']['values'] if r['probability'] < .1 and r['action'] in
+                     {'fold', 'call'} - {w.advice['action']})
+        w.play(never['action'])
+        self.assertIn('Different from T10', w.verdict.text())
+        w.set_mode('coach')
+        w.strategy.setCurrentIndex(w.strategy.findData('S55'))
+        self.assertFalse(w.values.isVisible())
+        self.assertTrue(w.why.isVisible())
 
     def test_mac_screen_button_opens_the_recording_view(self):
         with patch('subprocess.Popen') as launch:

@@ -27,14 +27,14 @@ bot plays them with `--strategy U01`.
 ## With code: a library policy
 
 A policy is one class in `poker_lab/pokerlab/library/`. Once registered it
-appears in the Agent Lab selector, the JSON bot (`--strategy T08`) and the
+appears in the Agent Lab selector, the JSON bot (`--strategy T13`) and the
 benchmarks, with no other file to edit.
 
 ```python
 # poker_lab/pokerlab/library/tight_button.py
 from . import Policy, register
 
-@register('T08', 'Button-only opener', 'Your source here', 'Unopened pots on the button; otherwise S55')
+@register('T13', 'Button-only opener', 'Your source here', 'Unopened pots on the button; otherwise S55')
 class ButtonOnly(Policy):
     def decide(self, o, draw):
         first_in = not o.board and o.street_raises == 0 and o.pot <= 1.5 * o.big_blind
@@ -55,8 +55,10 @@ Then add the module name to the tuple in `library/__init__.py::load`.
   street. It also carries the public record of the hand: `history` (every
   action so far as `(seat, street, action, amount, to_call, pot, raises,
   stack, active)`), `stacks` and `bets` for every seat, and `payouts`, the
-  prize shares still to be paid (empty in cash games). Nothing about other
-  players' cards or the deck.
+  prize shares still to be paid (empty in cash games). `reads` holds one tuple
+  of 14 counts per seat from earlier hands at the same table, in the order of
+  `pokerlab.valuenet.features.READS`, and is empty when nobody keeps them. The
+  Agent Lab does. Nothing about other players' cards or the deck.
 - **`draw`:** a uniform number in [0, 1) supplied by the runner. Use it for
   mixed actions instead of creating your own random generator, so paired-deal
   benchmarks stay paired.
@@ -65,7 +67,9 @@ Then add the module name to the tuple in `library/__init__.py::load`.
   in `[o.min_raise_to, o.max_raise_to]`; both are `None` when raising is unavailable.
 - **`self.details`:** set `policy_path` (shown in the lab and counted by the
   engine) and a one-line `scope`. Add `distribution` (a list of
-  `{action, raise_to, probability}`) to get the action-mix bar.
+  `{action, raise_to, probability}`) to get the action-mix bar, or `values` (a
+  list of `{action, raise_to, value, unit, probability}`, as T10 does) to get
+  the value chart.
 - **Out of scope?** `return self.defer(o, draw, 'reason')`. The fallback is S55
   unless the class sets `fallback_id` and `fallback`, as T06 does with T05.
 
@@ -96,7 +100,7 @@ strategy editor will open it as that base with those changes.
 
 ```bash
 cd poker_lab && python -m unittest discover -s tests -v                       # legality at five depths, registry
-python -m pokerlab.library.benchmark --deals 4000 --workers 4 --candidates T08  # add your id to CANDIDATES first
+python -m pokerlab.library.benchmark --deals 4000 --workers 4 --candidates T13  # add your id to CANDIDATES first
 python -m pokerlab.library.sng_benchmark --tournaments 2000 --workers 4         # for tournament policies
 ```
 
