@@ -31,7 +31,7 @@
     "T11",
     "T12"
   ],
-  "raw_sha256": "d4de9927181b2402d80518484f64d646d4477b3d051983bcb6e694c591bb24d5",
+  "raw_sha256": "83c6d19ae0795f346a553c274d4763dd95f92771b0d2a1863c67d5f2600662fc",
   "seed": "9000000 + 7 * zero_based_deal + len(format_name)",
   "interval": "Two-sided Student t, 95% marginal half-width, df = deals - 1. Average all seats within deal. Pair by deal and seat before averaging.",
   "scope": "Reset stacks, no rake. Internal opponents only. Historical seed replay.",
@@ -46,26 +46,26 @@
       "T10": {
         "hands": 24000,
         "deals": 4000,
-        "bb_per_100": 40.02,
-        "ci95": 15.57,
-        "paired_vs_S55_bb_per_100": -18.29,
-        "paired_ci95": 18.85
+        "bb_per_100": 48.07,
+        "ci95": 16.64,
+        "paired_vs_S55_bb_per_100": -10.24,
+        "paired_ci95": 19.72
       },
       "T11": {
         "hands": 24000,
         "deals": 4000,
-        "bb_per_100": 510.07,
+        "bb_per_100": 507.52,
         "ci95": 61.45,
-        "paired_vs_S55_bb_per_100": 451.76,
+        "paired_vs_S55_bb_per_100": 449.21,
         "paired_ci95": 61.98
       },
       "T12": {
         "hands": 24000,
         "deals": 4000,
-        "bb_per_100": 37.58,
-        "ci95": 15.56,
-        "paired_vs_S55_bb_per_100": -20.73,
-        "paired_ci95": 19.1
+        "bb_per_100": 44.04,
+        "ci95": 17.14,
+        "paired_vs_S55_bb_per_100": -14.27,
+        "paired_ci95": 20.05
       }
     },
     "six_max_15bb": {
@@ -78,26 +78,26 @@
       "T10": {
         "hands": 24000,
         "deals": 4000,
-        "bb_per_100": 18.34,
-        "ci95": 4.27,
-        "paired_vs_S55_bb_per_100": 6.08,
-        "paired_ci95": 5.13
+        "bb_per_100": 17.97,
+        "ci95": 4.54,
+        "paired_vs_S55_bb_per_100": 5.7,
+        "paired_ci95": 5.65
       },
       "T11": {
         "hands": 24000,
         "deals": 4000,
-        "bb_per_100": 362.01,
+        "bb_per_100": 362.09,
         "ci95": 9.68,
-        "paired_vs_S55_bb_per_100": 349.74,
+        "paired_vs_S55_bb_per_100": 349.82,
         "paired_ci95": 10.46
       },
       "T12": {
         "hands": 24000,
         "deals": 4000,
-        "bb_per_100": 18.52,
-        "ci95": 4.3,
-        "paired_vs_S55_bb_per_100": 6.25,
-        "paired_ci95": 5.16
+        "bb_per_100": 17.28,
+        "ci95": 4.57,
+        "paired_vs_S55_bb_per_100": 5.02,
+        "paired_ci95": 5.66
       }
     },
     "heads_up_100bb_vs_S55": {
@@ -110,26 +110,26 @@
       "T10": {
         "hands": 8000,
         "deals": 4000,
-        "bb_per_100": 3.08,
-        "ci95": 19.8,
-        "paired_vs_S55_bb_per_100": 3.08,
-        "paired_ci95": 19.8
+        "bb_per_100": 17.96,
+        "ci95": 21.97,
+        "paired_vs_S55_bb_per_100": 17.96,
+        "paired_ci95": 21.97
       },
       "T11": {
         "hands": 8000,
         "deals": 4000,
-        "bb_per_100": 444.26,
-        "ci95": 34.54,
-        "paired_vs_S55_bb_per_100": 444.26,
-        "paired_ci95": 34.54
+        "bb_per_100": 442.84,
+        "ci95": 34.39,
+        "paired_vs_S55_bb_per_100": 442.84,
+        "paired_ci95": 34.39
       },
       "T12": {
         "hands": 8000,
         "deals": 4000,
-        "bb_per_100": 3.99,
-        "ci95": 20.64,
-        "paired_vs_S55_bb_per_100": 3.99,
-        "paired_ci95": 20.64
+        "bb_per_100": 17.45,
+        "ci95": 22.54,
+        "paired_vs_S55_bb_per_100": 17.45,
+        "paired_ci95": 22.54
       }
     },
     "heads_up_12bb_vs_S55": {
@@ -142,26 +142,26 @@
       "T10": {
         "hands": 8000,
         "deals": 4000,
-        "bb_per_100": 32.62,
-        "ci95": 6.1,
-        "paired_vs_S55_bb_per_100": 32.62,
-        "paired_ci95": 6.1
+        "bb_per_100": 21.28,
+        "ci95": 5.62,
+        "paired_vs_S55_bb_per_100": 21.28,
+        "paired_ci95": 5.62
       },
       "T11": {
         "hands": 8000,
         "deals": 4000,
-        "bb_per_100": 138.81,
-        "ci95": 5.09,
-        "paired_vs_S55_bb_per_100": 138.81,
-        "paired_ci95": 5.09
+        "bb_per_100": 138.05,
+        "ci95": 5.07,
+        "paired_vs_S55_bb_per_100": 138.05,
+        "paired_ci95": 5.07
       },
       "T12": {
         "hands": 8000,
         "deals": 4000,
-        "bb_per_100": 32.65,
-        "ci95": 6.1,
-        "paired_vs_S55_bb_per_100": 32.65,
-        "paired_ci95": 6.1
+        "bb_per_100": 21.91,
+        "ci95": 5.62,
+        "paired_vs_S55_bb_per_100": 21.91,
+        "paired_ci95": 5.62
       }
     }
   }

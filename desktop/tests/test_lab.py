@@ -372,9 +372,10 @@ class LabWindowTests(unittest.TestCase):
         self.assertIn(w.advice['title'], {r['title'] for r in w.values.rows if r['share']})
         w.set_mode('quiz')
         self.assertFalse(w.values.isVisible())
-        never = next(r for r in w.advice['policy_details']['values'] if r['probability'] < .1 and r['action'] in
-                     {'fold', 'call'} - {w.advice['action']})
-        w.play(never['action'])
+        share = {a: sum(r['probability'] for r in w.advice['policy_details']['values'] if r['action'] == a)
+                 for a in ('fold', 'call', 'raise')}
+        never = next(a for a in share if share[a] < .1 and a != w.advice['action'])
+        w.play(never, w.view['observation']['min_raise_to'] if never == 'raise' else 0)
         self.assertIn('Different from T10', w.verdict.text())
         w.set_mode('coach')
         w.strategy.setCurrentIndex(w.strategy.findData('S55'))

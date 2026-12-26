@@ -15,8 +15,8 @@
     },
     {
       "path": "docs/media/agent-lab.gif",
-      "sha256": "47ebdd486e3b3495ae0c9df8973a4ff5197a333ff81fd5c5c95644d7d9f393c9",
-      "bytes": 2427139,
+      "sha256": "47ff4c5b51465fdb1d88714dcdd5329948d1c0ada91b669223267f6bcadce7df",
+      "bytes": 2384989,
       "duration_ms": 33750,
       "size": [
         1140,
@@ -26,8 +26,8 @@
       "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
       "seeds": {
         "table": 102,
-        "showdown": 23,
-        "sit_and_go": 156,
+        "showdown": 105,
+        "sit_and_go": 601,
         "review": 31
       }
     }
@@ -153,8 +153,8 @@
   "stills": [
     {
       "path": "docs/media/agent-lab.png",
-      "sha256": "971e3e20f7a6ae768285c9282fb915a9e918ba592fb70c6f83b1cb1db9aefcf7",
-      "bytes": 270753,
+      "sha256": "ca958467a0f79251a9e38c15dd31d5fbf0690d3ec9da69c98b20503c6ef8e2bf",
+      "bytes": 274990,
       "size": [
         1480,
         940
@@ -163,8 +163,8 @@
     },
     {
       "path": "docs/media/agent-lab-range.png",
-      "sha256": "ef3c4fc614dcacbb2fc2b3fa051ab71c3e7285660eb30da8fbac788be1023ee3",
-      "bytes": 280422,
+      "sha256": "a00990770ba7da2452be2cd673124be0d40f6335b59e1209b358df28371014da",
+      "bytes": 284436,
       "size": [
         1480,
         940
@@ -183,8 +183,8 @@
     },
     {
       "path": "docs/media/agent-lab-sng.png",
-      "sha256": "ba7f37493b17a8a4c3188f9e2f8a9370297a9af5eb928e3cc69e812cf0841ef6",
-      "bytes": 281089,
+      "sha256": "932ce49e43fc5a98ddb5bee8d1c0ed62af2a562ddc370a322d7b7b60c5bdabee",
+      "bytes": 273883,
       "size": [
         1480,
         940
@@ -193,8 +193,8 @@
     },
     {
       "path": "docs/media/agent-lab-review.png",
-      "sha256": "9c02ebcd0b60f5052b5db64a86ae3266dc74bfc50f1c627f770ab0b8f45268c1",
-      "bytes": 210903,
+      "sha256": "a658011322fe3d6c1ea5d22ac609eb431178d878e93f0d2350e22c32689a2b67",
+      "bytes": 210600,
       "size": [
         1380,
         900
@@ -213,8 +213,8 @@
     },
     {
       "path": "docs/media/agent-lab-shortstack.png",
-      "sha256": "00cf06287682c31cad6c13b9d0fe35a5cd190385d41e8a524582e55ea201f6a4",
-      "bytes": 235157,
+      "sha256": "7c667f8d2e5c9da33fe17623063d03504855e141b33ad67aa97c4ca5c168371f",
+      "bytes": 235306,
       "size": [
         1480,
         940

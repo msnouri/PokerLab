@@ -113,7 +113,7 @@ def config(args):
     tough, recognise = (0., 0.) if args.exploit else (args.tough, 1 - args.tough)
     return native.Config(max_session=100, max_warm=100, explore=.12, hu_share=.25, short_share=.3, equal_share=.55,
                          tough_share=tough, soft_share=recognise, keep_preflop=.5, anonymous=.6,
-                         cut=.8, odd=.15, fixed_players=0, fixed_depth=0)
+                         cut=.8, odd=.2, limps=.05, fixed_players=0, fixed_depth=0)
 
 
 def critic_config(cfg):
@@ -154,6 +154,7 @@ def main():
     critic = None if args.exploit else Critic(args.critic, init(SIZES, rng), mix, rng)  # it knows T12's play only
     threads, log, states, start = ThreadPoolExecutor(args.workers), [], 0, time.time()
     cfg = config(args)
+    native.strength_tables(args.workers)
 
     def study(r, count, lr):
         return critic.study(threads, args.workers, lambda me, k, n: native.generate(

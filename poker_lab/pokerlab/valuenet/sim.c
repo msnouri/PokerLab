@@ -252,11 +252,137 @@ static void prepare_board(Hand *h, int street) {
     t->ready = 1;
 }
 
+/* ------------------------------------------------------- strength tables
+ * Optional: the five strength numbers of every hand on every flop and turn, computed once. They save the
+ * sampling in `strength`, which is a third of the work in training. Boards that differ only in the names of
+ * the suits share a row, so 1,755 flops and 16,432 turns are enough. */
+typedef struct { const uint16_t *id; const uint8_t *turn; const uint16_t *data; } Table;
+static Table TABLE[4];
+static uint8_t SUITS[24][4];
+static int16_t TURNED[24][1326];
+
+static long board_index(const uint8_t *cards, int nb) {
+    int c[4];
+    for (int i = 0; i < nb; i++) { int k = i; for (; k > 0 && c[k - 1] > cards[i]; k--) c[k] = c[k - 1]; c[k] = cards[i]; }
+    long at = c[0] + c[1] * (c[1] - 1) / 2 + (long)c[2] * (c[2] - 1) * (c[2] - 2) / 6;
+    return nb < 4 ? at : at + (long)c[3] * (c[3] - 1) * (c[3] - 2) * (c[3] - 3) / 24;
+}
+
+/* The cards of board number `at`, the other way round. */
+static void board_cards(long at, int nb, uint8_t *cards) {
+    for (int k = nb; k > 0; k--) {
+        int c = k - 1;
+        long under = 0;
+        for (;; c++) {  /* the largest card c whose number of smaller k-card boards still fits */
+            long next = 1;
+            for (int j = 0; j < k; j++) next = next * (c + 1 - j) / (j + 1);
+            if (next > at) break;
+            under = next;
+        }
+        cards[k - 1] = (uint8_t)c; at -= under;
+    }
+}
+
+/* The row of every board of `nb` cards and the renaming of suits that leads there. Returns the number of rows. */
+API long api_boards(int nb, uint16_t *id, uint8_t *turn, uint8_t *rows) {
+    long boards = nb == 3 ? 22100 : 270725, made = 0;
+    int k = 0;
+    for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) for (int c = 0; c < 4; c++) if (a != b && a != c && b != c) {
+        uint8_t names[4] = {(uint8_t)a, (uint8_t)b, (uint8_t)c, (uint8_t)(6 - a - b - c)};
+        memcpy(SUITS[k++], names, 4);
+    }
+    for (int t = 0; t < 24; t++) for (int a = 0; a < 52; a++) for (int b = a + 1; b < 52; b++)
+        TURNED[t][PAIR_AT[a][b]] = PAIR_AT[(a & ~3) | SUITS[t][a & 3]][(b & ~3) | SUITS[t][b & 3]];
+    /* A board belongs to the lowest number that renaming the suits can give it. That one always comes first. */
+    for (long at = 0; at < boards; at++) {
+        uint8_t c[4], m[4];
+        long least = boards;
+        board_cards(at, nb, c);
+        for (int t = 0; t < 24; t++) {
+            for (int i = 0; i < nb; i++) m[i] = (uint8_t)((c[i] & ~3) | SUITS[t][c[i] & 3]);
+            long other = board_index(m, nb);
+            if (other < least) { least = other; turn[at] = (uint8_t)t; }
+        }
+        if (least == at) { memcpy(rows + made * nb, c, (size_t)nb); id[at] = (uint16_t)made++; }
+        else id[at] = id[least];
+    }
+    return made;
+}
+
+/* Strength of all hands on the rows `from` to `to`: `runouts` random ones on a flop, every river on a turn. */
+API void api_strengths(int nb, const uint8_t *rows, long from, long to, int runouts, u64 seed, uint16_t *out) {
+    Rng r;
+    for (long row = from; row < to; row++) {
+        rseed(&r, seed + (u64)row);
+        u64 board = 0;
+        u32 v[1326], vv[1326], ee[1326], e[1326], lv[52][64], le[52][64];
+        double sum[1326][3];
+        int used[1326], cards[1326][2], k = 0;
+        for (int i = 0; i < nb; i++) board |= bit(rows[row * nb + i]);
+        for (int a = 0; a < 52; a++) for (int b = a + 1; b < 52; b++, k++) {
+            cards[k][0] = a; cards[k][1] = b;
+            v[k] = PAIR_M[k] & board ? 0 : ev(board | PAIR_M[k], nb + 2);
+        }
+        memset(sum, 0, sizeof sum); memset(used, 0, sizeof used);
+        for (int t = 0; t < (nb == 4 ? 52 : runouts); t++) {
+            u64 full = board, taken = board;
+            if (nb == 4) { if (board & bit(t)) continue; full |= bit(t); }
+            else for (int i = nb; i < 5; i++) full |= bit(pick(&r, &taken));
+            int m = 0, count[52] = {0};
+            for (int j = 0; j < 1326; j++) {
+                e[j] = PAIR_M[j] & full ? 0 : ev(full | PAIR_M[j], 7);
+                if (!e[j]) continue;
+                vv[m] = v[j]; ee[m] = e[j]; m++;
+                for (int q = 0; q < 2; q++) { int c = cards[j][q]; lv[c][count[c]] = v[j]; le[c][count[c]++] = e[j]; }
+            }
+            for (int j = 0; j < 1326; j++) if (e[j]) {
+                u32 mv = v[j], me = e[j];
+                int win = 0, same = 0, up = 0, down = 0;
+                for (int q = 0; q < m; q++) {
+                    win += me > ee[q]; same += me == ee[q];
+                    up += (vv[q] > mv) & (me > ee[q]); down += (vv[q] < mv) & (me < ee[q]);
+                }
+                for (int side = 0; side < 2; side++) {
+                    const u32 *av = lv[cards[j][side]], *ae = le[cards[j][side]];
+                    for (int q = 0; q < count[cards[j][side]]; q++) {
+                        win -= me > ae[q]; same -= me == ae[q];
+                        up -= (av[q] > mv) & (me > ae[q]); down -= (av[q] < mv) & (me < ae[q]);
+                    }
+                }
+                same++; /* the hand itself was taken out twice */
+                sum[j][0] += win + .5 * same; sum[j][1] += up; sum[j][2] += down;
+                used[j] += m - count[cards[j][0]] - count[cards[j][1]] + 1;
+            }
+        }
+        for (int j = 0; j < 1326; j++) {
+            uint16_t *to_ = out + ((row - from) * 1326 + j) * 5;
+            memset(to_, 0, 5 * sizeof *to_);
+            if (!v[j]) continue;
+            int less = 0, same = 0, total = 0;
+            for (int q = 0; q < 1326; q++) if (v[q] && !(PAIR_M[q] & PAIR_M[j])) { total++; same += v[q] == v[j]; less += v[q] < v[j]; }
+            double s[5] = {(less + .5 * same) / total, (double)(total - less - same) / total, sum[j][0] / used[j], sum[j][1] / used[j], sum[j][2] / used[j]};
+            for (int q = 0; q < 5; q++) to_[q] = (uint16_t)(s[q] * 65535 + .5);
+        }
+    }
+}
+
+API void api_use_strengths(int nb, const uint16_t *id, const uint8_t *turn, const uint16_t *data) {
+    Table t = {id, turn, data};
+    TABLE[nb - 2] = t;
+}
+
 /* Hand strength against one random hand: percentile now, share that beats us,
  * equity at showdown, and the chances of overtaking and being overtaken. */
 static const float *strength(Hand *h, int seat, int street) {
     float *s = h->hs[seat][street];
     if (s[0] >= 0) return s;
+    if (TABLE[street].data) {
+        long at = board_index(h->board, NBOARD[street]);
+        const uint16_t *from = TABLE[street].data + ((long)TABLE[street].id[at] * 1326
+            + TURNED[TABLE[street].turn[at]][PAIR_AT[h->hole[seat][0]][h->hole[seat][1]]]) * 5;
+        for (int k = 0; k < 5; k++) s[k] = from[k] * (1.f / 65535);
+        return s;
+    }
     Board *t = &h->table[street];
     if (!t->ready) prepare_board(h, street);
     int c1 = h->hole[seat][0], c2 = h->hole[seat][1];
@@ -973,8 +1099,9 @@ typedef struct {
                               * at a table of strangers and of players with a long record */
     const Net *critic;
     const Net *base;         /* the average player whose mix a value player follows where values are close */
+    double heat;             /* how sharply a player with advantages prefers the better action, see `soft_mix` */
 } Pol;
-enum { VALUES, REGRETS, AVERAGE };   /* what a network player's outputs mean */
+enum { VALUES, ADVANTAGES, AVERAGE };   /* what a network player's outputs mean */
 
 static int best_action(const float *q, int mask) {
     int best = -1;
@@ -982,16 +1109,30 @@ static int best_action(const float *q, int mask) {
     return best;
 }
 
-/* Regret matching: how often each action is played when `q` holds advantages rather than values.
- * These players bet half the pot, the pot or everything. Fewer sizes need fewer hands to tell apart,
- * and seven sizes with small errors each would add up to too many raises. */
-#define REGRET_ACTIONS (1 << 0 | 1 << 1 | 1 << 3 | 1 << 5 | 1 << 8)
-static void regret_mix(const float *q, int mask, double *p) {
-    double total = 0;
-    mask &= REGRET_ACTIONS;
-    for (int a = 0; a < NACT; a++) { p[a] = mask >> a & 1 && q[a] > 0 ? q[a] : 0; total += p[a]; }
-    if (total > 0) for (int a = 0; a < NACT; a++) p[a] /= total;
-    else p[best_action(q, mask)] = 1;
+/* Balanced players bet half the pot, the pot, two and a half times the pot or everything. Fewer sizes need
+ * fewer hands to tell apart, but without a large one these players never learned what a large bet means.
+ * When everybody before them has folded they raise or fold, except in the small blind. Pluribus tried calling
+ * there too and dropped it by itself (Brown and Sandholm, Science 2019). Inputs 0, 30 and 47 say that this is
+ * before the flop with no raise and no call so far, 4 that only two play, 18 and 19 that the player is a blind. */
+#define MIXED (1 << 0 | 1 << 1 | 1 << 3 | 1 << 5 | 1 << 7 | 1 << 8)
+static int without_limp(const float *x, int mask) {
+    int first = x[0] > 0 && x[30] > 0 && !(x[47] > 0 || x[4] > 0 || x[18] > 0 || x[19] > 0);
+    return first && mask >> 2 ? mask & ~2 : mask;
+}
+
+/* How often each action is played when `q` holds advantages rather than values: in proportion to
+ * exp(advantage / (heat x pot after calling)). An action that is worse by `heat` pots is taken about a third
+ * as often. Folding, calling and raising start on an equal footing and the raise sizes share theirs, so that
+ * three raises that are as good as a call are not taken three times as often. */
+static void soft_mix(const float *q, const float *x, int mask, double heat, double *p) {
+    /* The pot in the unit of the outputs. Input 27 holds log(1 + chips behind / pot) / 3. */
+    double pot = exp(-1.5 * x[27]), top = q[best_action(q, mask)], total = 0;
+    int raises = __builtin_popcount(mask >> 2);
+    for (int a = 0; a < NACT; a++) {
+        p[a] = mask >> a & 1 ? exp((q[a] - top) / (heat * pot)) / (a < 2 ? 1 : raises) : 0;
+        total += p[a];
+    }
+    for (int a = 0; a < NACT; a++) p[a] /= total;
 }
 
 /* The average player's network gives the logarithms of its action frequencies. Folding, calling
@@ -999,7 +1140,6 @@ static void regret_mix(const float *q, int mask, double *p) {
  * that share of the raises. Those are leftovers of early rounds and fitting errors. */
 static void average_mix(const float *q, int mask, double floor, double *p) {
     double top = -1e9, group[3] = {0}, left[3] = {0}, total = 0;
-    mask &= REGRET_ACTIONS;
     for (int a = 0; a < NACT; a++) if (mask >> a & 1 && q[a] > top) top = q[a];
     for (int a = 0; a < NACT; a++) { p[a] = mask >> a & 1 ? exp(q[a] - top) : 0; group[a < 2 ? a : 2] += p[a]; }
     double all = group[0] + group[1] + group[2];
@@ -1012,15 +1152,11 @@ static void average_mix(const float *q, int mask, double floor, double *p) {
     for (int a = 0; a < NACT; a++) if (p[a] > 0) p[a] *= group[a < 2 ? a : 2] / left[a < 2 ? a : 2] / total;
 }
 
-/* A value learner that has not been told the table is soft keeps to raises up to the pot, or all-in for at
- * most DEEP times the pot, `behind` being the chips that can still go in after calling. Its values for larger
- * ones come from the balanced player, who rarely met them, and from bots that fold nearly everything to them. */
-#define LARGE (1 << 6 | 1 << 7)
+/* T10 and T12 go all-in for at most DEEP times the pot, `behind` being the chips that can still go in after
+ * calling. Players in training may do it for more before the flop, and with good hands they did, because
+ * opponents nearly always fold to it. T10's values for it would also come from bots that fold everything. */
 #define DEEP 6
-static int allowed(int soft, int mask, double pot, double behind) {
-    if (soft) return mask;
-    return mask & ~(behind > DEEP * pot ? LARGE | 1 << 8 : LARGE);
-}
+static int not_too_deep(int mask, double pot, double behind) { return behind <= DEEP * pot ? mask : mask & ~(1 << 8); }
 
 /* The base's mix without the actions worth clearly less than the best one, or the best one alone when
  * hardly anything of the mix is left. Clearly is `margin` times the pot plus what the best action wins
@@ -1046,16 +1182,16 @@ static int mixed_action(const double *p, double u) {
     return at;
 }
 
-/* A regret-matching player learns by how much each action beat its own mix. A critic learns what a
- * spot is worth to a player that mixes, from what the hand really brought in. That result is stored
- * where the smallest raise would be, which these players never make. */
+/* A player with advantages learns by how much each action beat its own mix, which goes to `often`. A critic
+ * learns what a spot is worth to a player that mixes, from what the hand really brought in. That result is
+ * stored where the smallest raise would be, which these players never make. */
 #define VALUE 2
-static void to_advantages(const Pol *me, const float *x, int cls, int mask, float *y) {
+static void to_advantages(const Pol *me, const float *x, int cls, int mask, float *y, float *often) {
     float q[NACT];
     double p[NACT], mean = 0;
     forward(me->net, x, cls, q);
-    regret_mix(q, mask, p);
-    for (int a = 0; a < NACT; a++) mean += p[a] * y[a];
+    soft_mix(q, x, mask, me->heat, p);
+    for (int a = 0; a < NACT; a++) { mean += p[a] * y[a]; often[a] = (float)p[a]; }
     for (int a = 0; a < NACT; a++) if (mask >> a & 1) y[a] -= (float)mean;
 }
 
@@ -1076,14 +1212,15 @@ static void net_mix(const Pol *pol, float *x, int cls, int mask, double pot, dou
     if (pol->mode != VALUES) forget(x);
     x[224] = (float)pol->soft;
     forward(pol->net, x, cls, q);
-    if (pol->mode == REGRETS) { regret_mix(q, mask, p); return; }
-    if (pol->mode == AVERAGE) { average_mix(q, mask, pol->floor, p); return; }
-    mask = allowed(pol->soft, mask, pot, behind);
+    if (pol->mode == ADVANTAGES) { soft_mix(q, x, without_limp(x, mask) & MIXED, pol->heat, p); return; }
+    if (!pol->soft) mask = not_too_deep(mask, pot, behind);
+    if (pol->mode == AVERAGE) { average_mix(q, without_limp(x, mask) & MIXED, pol->floor, p); return; }
     if (pol->base && !pol->soft) {
+        mask = without_limp(x, mask);
         double margin = pol->strange + (pol->known - pol->strange) * familiarity(x);
         forget(x);
         forward(pol->base, x, cls, z);
-        average_mix(z, mask, pol->floor, p);
+        average_mix(z, mask & MIXED, pol->floor, p);
         near_best(q, mask, margin, pot / scale, p);
     } else {
         int best = best_action(q, mask);
@@ -1261,8 +1398,9 @@ typedef struct {
     double keep_preflop;         /* share of preflop decisions that are labelled */
     double anonymous;            /* share of the first and third kind played without any reads */
     double cut;                  /* chance at each later decision that the critic's value replaces the rest of the hand */
-    double odd;                  /* share of the opponents' raises at tough tables that get an unusual size */
+    double odd;                  /* share of the opponents' raises at tough tables that get a neighbouring size */
     int fixed_players, fixed_depth;
+    double limps;                /* how often such an opponent just calls when everybody before has folded */
 } Config;
 
 /* Seat the opponents of one table and decide what the learner may know. */
@@ -1334,14 +1472,21 @@ static void results(const Pending *p, long made, double end, float *labels, uint
  * plays its own hands on. */
 static int may_cut(const Pol *me, int kind) { return me->critic && (me->mode != VALUES || kind < 2); }
 
-/* A raise of a size the balanced player does not use, so that others learn to answer it. */
-static int odd_size(const State *s, int amount, Rng *r) {
+/* Now and then somebody does what the balanced player never does, so that the learner sees it too: a raise of
+ * the next smaller or larger size, and a call when everybody before has folded. */
+static int odd_play(const State *s, const Config *cfg, int act, int *amount, Rng *r) {
+    int seat = actor(s), amounts[NACT], some[NACT], n = 0, first = s->street == 0 && s->n > 2 && seat > 1;
+    for (int j = 2; j < s->n; j++) if (s->bet[j]) first = 0;
+    if (first && uni(r) < cfg->limps) return 1;
+    if (act != 2 || uni(r) >= cfg->odd) return act;
     Obs o;
-    int amounts[NACT], some[NACT], n = 0;
     observe(s, &o);
-    int mask = menu(&o, amounts);
-    for (int a = 2; a < NACT - 1; a++) if (mask >> a & 1) some[n++] = amounts[a];
-    return n ? some[below(r, (u32)n)] : amount;
+    int mask = menu(&o, amounts), at = 2;
+    while (at < NACT - 1 && !(mask >> at & 1 && amounts[at] == *amount)) at++;
+    for (int a = at - 1; a > 1; a--) if (mask >> a & 1) { some[n++] = amounts[a]; break; }
+    for (int a = at + 1; a < NACT - 1; a++) if (mask >> a & 1) { some[n++] = amounts[a]; break; }
+    if (n) *amount = some[below(r, (u32)n)];
+    return act;
 }
 
 /* Label states: at each decision of the learning seat, play every legal action
@@ -1349,7 +1494,9 @@ static int odd_size(const State *s, int amount, Rng *r) {
  * learner following `hero` and the others their own policies. The label is the
  * learner's average gain in chips from that point, in `unit` chips. An average
  * player has nothing to learn, so for it only the results of its hands are
- * noted, which is what its critic needs. */
+ * noted, which is what its critic needs. A row of `info` holds the unit, the
+ * street and how often a player with advantages takes each action. */
+#define INFO (2 + NACT)
 API long api_generate(const Pol *hero, const Pol *pool, int npool, const Pol *league, int nleague, const Config *cfg,
                       u64 seed, long want, uint16_t *xs, uint8_t *classes, uint16_t *masks, float *labels, float *info) {
     Rng r;
@@ -1396,7 +1543,7 @@ API long api_generate(const Pol *hero, const Pol *pool, int npool, const Pol *le
                 int i = actor(&s), amount = 0, act;
                 if (i != hero_seat) {
                     act = decide(table[i], &s, &h, known, &amount);
-                    if (act == 2 && kind == 0 && uni(&r) < cfg->odd) amount = odd_size(&s, amount, &r);
+                    if (kind == 0) act = odd_play(&s, cfg, act, &amount, &r);
                     apply(&s, act, amount);
                     continue;
                 }
@@ -1408,7 +1555,7 @@ API long api_generate(const Pol *hero, const Pol *pool, int npool, const Pol *le
                     double u = unit(&s, &o);
                     features(&s, &h, known, x);
                     x[224] = (float)me.soft;
-                    int use = me.mode == REGRETS ? mask & REGRET_ACTIONS : me.mode == AVERAGE ? 0 : mask;
+                    int use = me.mode == ADVANTAGES ? without_limp(x, mask) & MIXED : me.mode == AVERAGE ? 0 : mask;
                     double coins[COINS];
                     for (int k = 0; k < COINS; k++) coins[k] = uni(&r);
                     table[i] = after;
@@ -1424,12 +1571,13 @@ API long api_generate(const Pol *hero, const Pol *pool, int npool, const Pol *le
                         } else settle(&b, &h, fin);
                         y[a] = (float)((fin[i] - o.stack) / u);
                     }
-                    if (me.mode == REGRETS) to_advantages(&me, x, h.cls[i], use, y);
+                    float *about = info + made * INFO;
+                    if (me.mode == ADVANTAGES) to_advantages(&me, x, h.cls[i], use, y, about + 2);
                     table[i] = &me;
                     uint16_t *row = xs + made * CASH;
                     for (int k = 0; k < CASH; k++) row[k] = half(x[k]);
                     classes[made] = h.cls[i]; masks[made] = (uint16_t)use;
-                    info[made * 2] = (float)(u / bb); info[made * 2 + 1] = (float)s.street;
+                    about[0] = (float)(u / bb); about[1] = (float)s.street;
                     pend(&p, made, o.stack, u);
                     if (++made == want) return made;
                 }
@@ -1699,7 +1847,7 @@ API long api_sng_generate(const Pol *hero, const Pol *pool, int npool, const Pol
                 int i = actor(&s), amount = 0, act;
                 if (i != seat) {
                     act = decide(table[i], &s, &h, known, &amount);
-                    if (act == 2 && kind == 0 && uni(&r) < cfg->odd) amount = odd_size(&s, amount, &r);
+                    if (kind == 0) act = odd_play(&s, cfg, act, &amount, &r);
                     apply(&s, act, amount);
                     continue;
                 }
@@ -1711,7 +1859,7 @@ API long api_sng_generate(const Pol *hero, const Pol *pool, int npool, const Pol
                     double u = unit(&s, &o) / total, before = fold_value(v, &s, i, g.hand, speed, pay);
                     features(&s, &h, known, x);
                     x[224] = (float)me.soft;
-                    int use = me.mode == REGRETS ? mask & REGRET_ACTIONS : me.mode == AVERAGE ? 0 : mask;
+                    int use = me.mode == ADVANTAGES ? without_limp(x, mask) & MIXED : me.mode == AVERAGE ? 0 : mask;
                     double coins[COINS];
                     for (int k = 0; k < COINS; k++) coins[k] = uni(&r);
                     table[i] = after;
@@ -1727,12 +1875,13 @@ API long api_sng_generate(const Pol *hero, const Pol *pool, int npool, const Pol
                         } else prize = settle_prize(v, &b, &h, i, g.hand, speed, pay);
                         y[a] = (float)((prize - before) / u);
                     }
-                    if (me.mode == REGRETS) to_advantages(&me, x, h.cls[i], use, y);
+                    float *about = info + made * INFO;
+                    if (me.mode == ADVANTAGES) to_advantages(&me, x, h.cls[i], use, y, about + 2);
                     table[i] = &me;
                     uint16_t *row = xs + made * DENSE;
                     for (int k = 0; k < DENSE; k++) row[k] = half(x[k]);
                     classes[made] = h.cls[i]; masks[made] = (uint16_t)use;
-                    info[made * 2] = (float)u; info[made * 2 + 1] = (float)s.street;
+                    about[0] = (float)u; about[1] = (float)s.street;
                     pend(&p, made, before, u);
                     if (++made == want) return made;
                 }

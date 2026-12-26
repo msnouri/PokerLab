@@ -7,9 +7,9 @@ import numpy as np
 
 HERE = Path(__file__).parent
 KEYS = ('w1', 'wc', 'b1', 'w2', 'b2', 'w3', 'b3', 'w4', 'b4')
-MIXED = (0, 1, 3, 5, 8)  # the balanced player folds, calls, bets half the pot, the pot or everything
+MIXED = (0, 1, 3, 5, 7, 8)  # the balanced player folds, calls, bets half the pot, the pot, 2.5 pots or everything
 FLOOR = .05  # and drops what it would do less often than this, which is mostly fitting error
-DEEP = 6  # T10 never raises by more than the pot, except all-in for up to this many times the pot
+DEEP = 6  # T10 and T12 go all-in for at most this many times the pot
 MARGINS = (.3, .1)  # how far below the best action another one still counts as equal, among strangers and for
                     # players with a long record: this share of the pot, after calling, plus the best value
 

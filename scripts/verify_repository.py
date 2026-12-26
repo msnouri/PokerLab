@@ -28,6 +28,13 @@ def main():
     assert cash_hands == 448000 and replayed == 24000
     learned_hands = sum(a.size for a in audit_cash(ROOT / 'poker_lab/library_results/learned').values())
     assert learned_hands == 256000
+    from pokerlab import pluribus
+    published=json.loads((ROOT/'poker_lab/library_results/pluribus.json').read_text())
+    counted=pluribus.compare([],workers=1)['spots']  # what the players did, counted again from the hands
+    for spot,rows in counted.items():
+        for who,row in rows.items():assert published['spots'][spot][who]==row,(spot,who)
+    pluribus_decisions=sum(row['decisions'] for row in counted['all'].values())
+    assert published['hands']==pluribus.count()==10000 and pluribus_decisions==91356
     from pokerlab.research.last_iterate import audit as audit_last_iterate
     last_iterate=audit_last_iterate(ROOT/'poker_lab/research_results/iro_prm_2026_11')
     from pokerlab.research.opponent_population_benchmark import audit as audit_population
@@ -76,6 +83,7 @@ def main():
         assert d['validation']['passed']
     summary={'passed':True,'original_policies':80,'selectable_policies':98,'papers':len(papers),
         'v1_1_cash_hands':cash_hands,'v1_1_replayed_hands':replayed,'learned_cash_hands':learned_hands,
+        'pluribus_decisions':pluribus_decisions,
         'last_iterate_experiment':last_iterate,
         'opponent_population_experiment':population,
         'audited_final_hands':final['total_hands'],'retained_initial_hands':initial_count,

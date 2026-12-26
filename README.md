@@ -73,21 +73,37 @@ for the coach's move, `Space` for the next hand. [Agent Lab guide](docs/AGENT_LA
 
 ## Policies that learned by playing
 
-**T12** learned poker from self-play alone, with no solver output, human hands
-or expert rules, and mixes its actions the way a balanced player does. A second
-network learned what every action is worth. **T10**, the default coach, plays
-T12's mix without the actions that network values clearly lower. It stays close
-to T12 against strangers and departs further as it gets to know a player.
-**T11** learned only to beat this repository's bots.
+**T12** learned poker from self-play alone, with no solver output and no human
+hands, and mixes its actions the way a balanced player does. A second network
+learned what every action is worth. **T10**, the default coach, plays T12's mix
+without the actions that network values clearly lower. It stays close to T12
+against strangers and departs further as it gets to know a player. **T11**
+learned only to beat this repository's bots.
 
 ![Agent Lab with T10 as the coach: what calling, folding and each raise size are worth, next to the policy comparison and the range grid](docs/media/agent-lab.png)
 
-| | S55 | T10 | T11 | T12 |
+|  | S55 | T10 | T11 | T12 |
 |---|---|---|---|---|
-| **How beatable it is:** what a network trained only against it wins from it heads-up at 100 bb. Lower is better | 584 | **218** | 1,650 | 480 |
-| **Sessions of 300 hands** against random bots, six-max at 100 bb | +41 ± 5 | +116 ± 5 | +635 ± 13 | +32 ± 4 |
-| The first 50 of those hands | +45 | +69 | +621 | +27 |
-| **Sit and gos** against random bots, share of the prize pool (a fair share is 16.7 %) | 17.3 % | 34.8 % | 46.1 % | 22.0 % |
+| **How beatable it is:** what a network trained only against it wins from it heads-up at 100 bb. Lower is better | 584 | **87** | 1,650 | 94 |
+| The same at a table of six | 1,005 | 48 | – | 41 |
+| The same in a sit and go of six: the trained network's share of the prizes (a fair share is 16.7 %) | 59.1 % | 22.6 % | – | 22.0 % |
+| **How much it plays like strong players:** same choice as Pluribus or a professional with the same cards | 72 % | 76 % | 24 % | 76 % |
+| **Sessions of 300 hands** against random bots, six-max at 100 bb | +41 ± 5 | +116 ± 6 | +636 ± 13 | +39 ± 4 |
+| The first 50 of those hands | +45 | +67 | +618 | +38 |
+| **Sit and gos** against random bots, share of the prize pool (a fair share is 16.7 %) | 17.3 % | 35.1 % | 46.3 % | 20.6 % |
+
+**Next to strong players.** In 2019 the program Pluribus played 10,000 hands
+against thirteen professionals, and every card was published. PokerLab asks each
+policy what it would do at all 91,356 decisions. None of these hands were used
+for training. `python -m pokerlab.pluribus` in `poker_lab` repeats the test for
+any policy.
+
+| A bet on the flop | Folds | Calls | Raises |
+|---|---|---|---|
+| Thirteen professionals | 47 % | 44 % | 9 % |
+| Pluribus | 45 % | 45 % | 10 % |
+| T10 | 41 % | 43 % | 17 % |
+| S55 | 53 % | 36 % | 10 % |
 
 **Two to six players.** The networks learned at all of these table sizes. The
 first two rows show what a network trained against one policy wins when that
@@ -96,18 +112,19 @@ three or four players.
 
 | Players at the table | 6 | 5 | 4 | 3 | 2 |
 |---|---|---|---|---|---|
-| Lost by T10 to a network trained against it | **109** | **113** | – | – | **218** |
+| Lost by T10 to a network trained against it | **48** | **69** | – | – | **87** |
 | Lost by S55 | 1,005 | 958 | – | – | 584 |
-| T10 in sessions of 300 hands against random bots | +116 | +138 | +182 | +158 | +191 |
+| T10 in sessions of 300 hands against random bots | +116 | +121 | +137 | +154 | +221 |
 | S55 in the same sessions | +41 | +44 | +34 | +26 | +15 |
-| T10's share of the prizes in a sit and go | 35 % | 38 % | 41 % | 45 % | – |
+| T10's share of the prizes in a sit and go | 35 % | 37 % | 40 % | 43 % | – |
 | A fair share | 17 % | 20 % | 25 % | 33 % | – |
 
 Cash results are in big blinds per 100 hands. T10 plays much like T12 at first,
-and what it earns grows with its record of the table. It is the least beatable
-of the four and still far from unbeatable. What a trained network wins is a lower
-bound, and heads-up a perfect player would lose nothing. Everything was measured
-against this repository's bots and networks, not people.
+and what it earns grows with its record of the table. T10 and T12 are by far the
+least beatable of the four and still far from unbeatable. What a trained network
+wins is a lower bound, and heads-up a perfect player would lose nothing. Apart
+from the hands of Pluribus, everything was measured against this repository's
+bots and networks, not people.
 [How they were trained and what did not work](poker_lab/pokerlab/valuenet/README.md) ·
 [all results](poker_lab/library_results/README.md).
 
@@ -195,7 +212,7 @@ latency benchmarks. [Recording scripts and provenance](docs/VERIFICATION.md#read
   uses the same policy population. We kept [T07's original parameters](poker_lab/tuning_results/README.md)
   fixed so that replays measure the effect of correcting the equity calculation.
 - In 2,000 six-player turbo sit and gos among strangers, T06 (ICM jam-or-fold)
-  took 33.2 % of the prize pool, T10 23.5 % and S55 21.1 %. A fair share is
+  took 33.2 % of the prize pool, T10 22.5 % and S55 21.1 %. A fair share is
   16.7 %.
 - All of these numbers are against this repository's own bots, and the range
   model was fitted to the same population. They show what reading opponents is
@@ -218,6 +235,7 @@ event submission. Read the report's methodology and adapter limitations.
 | [`desktop/`](desktop/) | Vision Studio, Agent Lab with session review and strategy editor, first workbench, calibrated vision, tests, and Mac setup guide |
 | [`poker_lab/pokerlab/library/`](poker_lab/pokerlab/library/) | Plug-in policies T01 to T12, the push/fold solver, and the cash and sit and go benchmarks |
 | [`poker_lab/pokerlab/valuenet/`](poker_lab/pokerlab/valuenet/) | The networks behind T10 to T12, their training and a fast simulator in C |
+| [`poker_lab/pokerlab/pluribus.py`](poker_lab/pokerlab/pluribus.py) | The 10,000 published hands of Pluribus and professional players, and the comparison of any policy with them |
 | [`poker_lab/pokerlab/ranges.py`](poker_lab/pokerlab/ranges.py) | Opponent range estimates and equity against them, fitted by `range_fit.py` and checked in [`range_results/`](poker_lab/range_results/) |
 | [`poker_lab/pokerlab/tournament.py`](poker_lab/pokerlab/tournament.py) | Sit and go structure, ICM and the tournament runner |
 | [`poker_lab/pokerlab/tuning.py`](poker_lab/pokerlab/tuning.py) | Automatic tuning on paired deals, with its runs in [`tuning_results/`](poker_lab/tuning_results/) |
@@ -323,12 +341,14 @@ python -m pokerlab.library.benchmark --deals 4000 --workers 8       # library_re
 python -m pokerlab.library.sng_benchmark --tournaments 2000 --workers 8
 python -m pokerlab.tuning --base S55 --ranges --field mixed --workers 8
 python -m pokerlab.valuenet.evaluate                                # library_results/value_network.json
+python -m pokerlab.pluribus S55 T10 T11 T12 --workers 8 --output library_results/pluribus.json
 ```
 
 Every run is seeded, so the same command gives the same numbers. Each results
 folder has a README that explains them. `make network` trains T10 to T12 again,
-which takes a few hours on two cores and needs a C compiler. Rounding differs
-between processors, so networks trained elsewhere come out slightly different.
+which takes a few hours on two cores and needs a C compiler and 28 GB of free
+disk space. Rounding differs between processors, so networks trained elsewhere
+come out slightly different.
 
 ## Reproduce the external-policy comparison
 

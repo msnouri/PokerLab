@@ -1,6 +1,11 @@
-"""The network that both trainers fit, with its optimizer and its store of labelled decisions. numpy only."""
+"""The network that the trainers fit, with its optimizer and its stores of labelled decisions.
+
+numpy does the fitting, or fit.c on processors with a matrix unit.
+"""
+from functools import partial
 import json
 from pathlib import Path
+from tempfile import TemporaryFile
 
 import numpy as np
 from scipy import sparse
@@ -10,10 +15,11 @@ from . import native
 HERE = Path(__file__).parent
 SIZES = (256, 128, 96)
 KEYS = ('w1', 'wc', 'b1', 'w2', 'b2', 'w3', 'b3', 'w4', 'b4')
+BLOCK = 256  # batches are put together from this many neighbouring rows of a store, which hold them in random order
 
 
-def init(sizes, rng):
-    d, k, a = native.CASH, native.NCLASS, native.NACT
+def init(sizes, rng, inputs=native.CASH):
+    d, k, a = inputs, native.NCLASS, native.NACT
     h1, h2, h3 = sizes
     he = lambda n, m: (rng.standard_normal((n, m)) * np.sqrt(2 / n)).astype(np.float32)
     zero = lambda *s: np.zeros(s, dtype=np.float32)
@@ -95,45 +101,90 @@ class Buffer:
         self.legal = np.zeros((size, native.NACT), dtype=np.uint8)
         self.y = np.zeros((size, native.NACT), dtype=np.float32)
 
-    def add(self, x, cls, mask, y, rng, fold=False, room=None):
-        """Store rows in random order, so a slice of the buffer is a random batch.
+    def add(self, x, cls, mask, y, rng, fold=False):
+        """Take in rows in random order. The oldest make room for them."""
+        order, to = rng.permutation(len(x)), (self.at + np.arange(len(x))) % self.size
+        self.x[to], self.cls[to], self.legal[to], self.y[to] = x[order], cls[order], allowed(mask[order], fold), y[order]
+        self.at = (self.at + len(x)) % self.size
+        self.count = min(self.size, self.count + len(x))
 
-        Without `room` the oldest rows go first. With it the buffer may hold that many rows, and new ones
-        that do not fit replace random old ones, so all earlier rounds are thinned out alike.
-        """
-        order = rng.permutation(len(x))
-        legal = ((mask[order, None] >> np.arange(native.NACT)) & 1).astype(np.uint8)
-        if not fold:
-            legal[:, 0] = 0
-        n = len(x)
-        if room is None:
-            to = (self.at + np.arange(n)) % self.size
-            self.at = (self.at + n) % self.size
-            self.count = min(self.size, self.count + n)
-        else:
-            fresh = min(n, max(0, min(self.size, int(room)) - self.count))
-            to = np.concatenate([np.arange(self.count, self.count + fresh),
-                                 rng.choice(self.count, n - fresh, replace=False) if n > fresh else np.arange(0)])
-            self.count += fresh
-        self.x[to], self.cls[to], self.legal[to], self.y[to] = x[order], cls[order], legal, y[order]
+    def starts(self, rng, steps, batch):
+        """Where the blocks of every batch begin: one random stretch of the store for each step."""
+        return rng.integers(0, self.count - batch + 1, (steps, 1)) + np.arange(0, batch, BLOCK)
 
-    def batch(self, rng, n):
-        k = int(rng.integers(0, self.count - n + 1))
-        to = slice(k, k + n)
-        return self.x[to].astype(np.float32), self.cls[to], self.legal[to].astype(np.float32), self.y[to]
+
+class History:
+    """All labelled decisions of a self-play run, round after round, with how often the player took each action.
+
+    They lie in temporary files, 534 bytes each, so a long run needs some 27 GB of disk space (set TMPDIR to choose
+    where). The system keeps in memory what fits.
+    """
+
+    def __init__(self, rounds, states, width):
+        self.states, self.done = states, 0
+
+        def room(kind, *shape):
+            with TemporaryFile() as file:  # it has no name and goes away with the array
+                return np.memmap(file, kind, 'w+', shape=(rounds * states, *shape))
+        self.x, self.cls, self.legal = room(np.float16, width), room(np.uint8), room(np.uint8, native.NACT)
+        self.y, self.often = room(np.float32, native.NACT), room(np.float32, native.NACT)
+
+    def add(self, x, cls, mask, y, often, rng):
+        order, to = rng.permutation(self.states), slice(self.done * self.states, (self.done + 1) * self.states)
+        self.x[to], self.cls[to], self.legal[to] = x[order], cls[order], allowed(mask[order], True)
+        self.y[to], self.often[to] = y[order], often[order]
+        self.done += 1
+
+    def starts(self, rng, steps, batch, power):
+        """Where the blocks of every batch begin, each in a round of its own. Round t is drawn in proportion to t to
+        this power."""
+        shape = steps, -(-batch // BLOCK)
+        rounds = (self.done * rng.random(shape) ** (1 / (power + 1))).astype(np.int64)
+        return rounds * self.states + rng.integers(0, self.states - BLOCK + 1, shape)
+
+
+def allowed(mask, fold):
+    """One column per action, 1 where its bit is set. Folding counts only with `fold`."""
+    out = (mask[:, None] >> np.arange(native.NACT) & 1).astype(np.uint8)
+    out[:, 0] *= fold
+    return out
+
+
+def views(flat, like):
+    """The parts of a flat vector as a dictionary of weights."""
+    out, at = {}, 0
+    for k in KEYS:
+        out[k] = flat[at:at + like[k].size].reshape(like[k].shape)
+        at += like[k].size
+    return out
 
 
 class Learner:
-    """The weights, their running average (the version that plays), the optimizer and the labelled decisions."""
+    """The weights, their running average (the version that plays), the optimizer and the labelled decisions.
 
-    def __init__(self, w, size, rng, rate=.002, fold=False, mix=False):
-        self.w, self.average, self.opt = w, {k: v.copy() for k, v in w.items()}, Adam(w)
-        self.buffer, self.rng, self.rate = Buffer(size, w['w1'].shape[0]), rng, rate
+    `store` is the size of a buffer of its own, or the `History` of a run. `labels` names what to fit there and `power`
+    says how much more the later rounds count.
+    """
+
+    def __init__(self, w, store, rng, rate=.002, fold=False, mix=False, labels='y', power=0):
+        self.flat = np.concatenate([w[k].ravel() for k in KEYS]).astype(np.float32)
+        self.flat_average, self.moments, self.steps = self.flat.copy(), np.zeros((2, len(self.flat)), dtype=np.float32), 0
+        self.w, self.average = views(self.flat, w), views(self.flat_average, w)
+        self.opt = Adam(self.w)
+        own = isinstance(store, int)
+        self.buffer, self.rng, self.rate = Buffer(store, w['w1'].shape[0]) if own else store, rng, rate
+        self.labels, self.starts = getattr(self.buffer, labels), self.buffer.starts if own else partial(store.starts, power=power)
         self.fold, self.mix, self.before = fold, mix, None
 
-    def store(self, x, cls, mask, y, room=None):
-        """Add labelled decisions (see `Buffer.add` for `room`)."""
-        self.buffer.add(x, cls, mask, y, self.rng, self.fold, room)
+    def store(self, x, cls, mask, y):
+        """Add labelled decisions."""
+        self.buffer.add(x, cls, mask, y, self.rng, self.fold)
+
+    def batch(self, n):
+        """Random labelled decisions: inputs, starting hands, legal actions and labels."""
+        b = self.buffer
+        rows = (self.starts(self.rng, 1, n)[0][:, None] + np.arange(BLOCK)).ravel()[:n]
+        return b.x[rows].astype(np.float32), b.cls[rows], b.legal[rows].astype(np.float32), self.labels[rows]
 
     def close(self):
         """Begin the closing rounds: drop the labels that used the critic and remember the weights so far."""
@@ -154,17 +205,31 @@ class Learner:
         return parts
 
     def fit(self, steps, batch, lr):
-        losses = []
-        for _ in range(steps):
-            loss, g = gradients(self.w, *self.buffer.batch(self.rng, batch), self.mix)
-            norm = float(np.sqrt(sum(float((v * v).sum()) for v in g.values())))
-            if norm > 5:
-                g = {k: v * (5 / norm) for k, v in g.items()}
-            self.opt.step(self.w, g, lr)
-            for k in self.w:
-                self.average[k] += self.rate * (self.w[k] - self.average[k])
-            losses.append(loss)
-        return float(np.mean(losses))
+        """Mean loss of that many steps."""
+        if native.fitter():
+            return self.fit_fast(steps, batch, lr)
+        return float(np.mean([self.step(batch, lr) for _ in range(steps)]))
+
+    def step(self, batch, lr):
+        loss, g = gradients(self.w, *self.batch(batch), self.mix)
+        norm = float(np.sqrt(sum(float((v * v).sum()) for v in g.values())))
+        if norm > 5:
+            g = {k: v * (5 / norm) for k, v in g.items()}
+        self.opt.step(self.w, g, lr)
+        for k in self.w:
+            self.average[k] += self.rate * (self.w[k] - self.average[k])
+        return loss
+
+    def fit_fast(self, steps, batch, lr):
+        """The same in C, on processors with a matrix unit."""
+        b, at = self.buffer, self.starts(self.rng, steps, batch)
+        loss = native.fit(self.flat, self.moments, self.flat_average, [self.w[k].shape[1] for k in ('w1', 'w2', 'w3')], b,
+                          self.labels, at, batch, lr, self.steps, 5., self.rate, self.mix)
+        self.steps += steps
+        if self.mix:
+            return loss / (steps * batch)
+        rows = (at[:, :, None] + np.arange(BLOCK)).reshape(steps, -1)[:, :batch]
+        return loss / b.legal[rows].sum()
 
 
 def cut(done, most=.8):

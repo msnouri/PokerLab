@@ -60,8 +60,8 @@ of the 98 policies, a strategy you saved in the editor, or **Random**, which
 draws one of the 92 heuristic and library policies when the table opens.
 Presets fill all seats at once (mixed, all random, tight, loose-aggressive,
 callers, five copies of S55, five copies of T10). The last one is the hardest
-table: at 100 big blinds T10 is the hardest to exploit of the policies tested,
-and all five use their record of how you play. S55 loses 114 bb/100 there.
+table: T10 and T12 are by far the hardest to exploit of the policies tested, and
+T10 also uses its record of how you play. S55 loses 67 bb/100 there.
 Untick "Show each opponent's policy" and the table shows `???` instead of the
 policy id, so you have to read each player from how they play.
 
@@ -83,8 +83,9 @@ T10 expects capable opponents until their record at your table says otherwise.
 Among strangers it leaves the mix only for a gain of about three tenths of the
 pot. As the reads under each player fill in that falls towards one tenth, and
 the values themselves take the reads into account, so its advice shifts with
-the people you play. It raises by the size of the pot at most, or goes all-in
-for up to six times the pot.
+the people you play. T10 and T12 go all-in for up to six times the pot. When
+everybody before them has folded they raise or fold, and only in the small blind
+do they sometimes just call.
 
 - **T12** is that balanced player on its own. It learned by playing only
   itself. The bar in the coach card and the split cells in the range grid show

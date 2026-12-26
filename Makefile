@@ -27,6 +27,7 @@ network:
 	cd poker_lab && python3 -m pokerlab.valuenet.tour --exploit
 network-checks:
 	cd poker_lab && python3 -m pokerlab.valuenet.evaluate
+	cd poker_lab && python3 -m pokerlab.pluribus S55 T10 T11 T12 --workers 4 --output library_results/pluribus.json
 demo:
 	QT_QPA_PLATFORM=offscreen python3 scripts/record_agent_lab_demo.py
 test-gui:

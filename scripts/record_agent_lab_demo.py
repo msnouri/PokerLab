@@ -31,7 +31,7 @@ OUT=ROOT/'docs/media'
 WIDTH=1140
 FRAME_MS=250
 FONT=str(ROOT/'desktop/assets/DejaVuSans.ttf')
-SEEDS={'table':102,'showdown':23,'sit_and_go':156,'review':31}
+SEEDS={'table':102,'showdown':105,'sit_and_go':601,'review':31}
 
 
 def grab(widget):

@@ -95,17 +95,17 @@ class ValueNetworkTests(unittest.TestCase):
         np.testing.assert_array_equal(same[kept], True)
         self.assertEqual({k for k in range(9) if p[:, k].any()} - set(legal), set())
 
-    def test_t10_does_not_bet_far_beyond_the_pot(self):
+    def test_t10_and_t12_do_not_go_all_in_for_many_times_the_pot(self):
         seen = set()
         for hand in range(25):
             for raw in play_hand([REGISTRY['S55']] * 6, [1500] * 6, 20, 300 + hand, trace=True)['observations']:
                 o = observation(raw)
                 pot, folded = o.pot + o.to_call, {r[0] for r in o.history if r[2] == 'fold'}
                 sizes, every = ({r['raise_to'] for r in learned.choices(o, soft) if r['action'] == 'raise'} for soft in (0, 1))
-                self.assertLessEqual(max(sizes - {o.max_raise_to}, default=0), max(o.min_raise_to or 0, o.bet + o.to_call + pot))
                 if 8 in F.menu(o):
                     deep = F.effective(o, folded) > DEEP * pot
                     self.assertEqual(o.max_raise_to in sizes, not deep)
+                    self.assertFalse(deep and o.max_raise_to in {r['raise_to'] for r in learned.action_mix(o)})
                     self.assertIn(o.max_raise_to, every)
                     seen.add((bool(o.board), deep))
         self.assertLessEqual({(False, True), (False, False), (True, False)}, seen)
@@ -151,7 +151,7 @@ class ValueNetworkTests(unittest.TestCase):
             self.assertLess(shares(opening(seat), soft=True)[2], shares(opening(seat))[2])
         o = opening(2, hole=('As', 'Ad'))
         sizes = {soft: {r['name'] for r in learned.action_values(o, soft)} for soft in (False, True)}
-        self.assertEqual(sizes[True] - sizes[False], {'raise_150', 'raise_250'})
+        self.assertEqual(sizes[True] - sizes[False], {'call'})
         self.assertLess(learned.action_loss(o, 'raise', 145), 5)  # large raises by others are judged by their own value
 
     def test_missing_public_facts_fall_back(self):
@@ -362,16 +362,15 @@ class NativeSimulatorTests(unittest.TestCase):
         self.assertLess(min(seen['T12']), .95)  # some of these spots really are mixed
         self.assertEqual(min(seen['T11']), 1)
 
-    def test_regret_matching_learns_to_fold_the_worst_hands(self):
+    def test_self_play_learns_to_fold_the_worst_hands(self):
         from concurrent.futures import ThreadPoolExecutor
-        from pokerlab.valuenet.learner import SIZES, Learner, init
-        from pokerlab.valuenet.selfplay import regret_mix
+        from pokerlab.valuenet.learner import SIZES, Learner, forward, init
         rng = np.random.default_rng(2)
         learner = Learner(init(SIZES, rng), 120_000, rng, rate=.05, fold=True)
         cfg = native.Config(max_session=1, max_warm=0, explore=.1, hu_share=1., short_share=0., equal_share=1.,
                             tough_share=1., soft_share=0., keep_preflop=1., anonymous=1., fixed_players=2, fixed_depth=10)
         for r in range(6):
-            me = native.array([native.regret_policy(native.NativeNet(learner.average, fold=True))])
+            me = native.array([native.learning_policy(native.NativeNet(learner.average, fold=True), heat=.1)])
             learner.collect(ThreadPoolExecutor(2), 2, lambda k, n: native.generate(me[0], me, me, cfg, r * 8 + k, n), 40_000)
             learner.fit(120, 1024, 1e-3)
         self.assertEqual(learner.buffer.count, 120_000)
@@ -379,13 +378,90 @@ class NativeSimulatorTests(unittest.TestCase):
         # rounding differs between processors and a short run may get a single hand wrong.
         o = Observation(('As', 'Ad'), (), 0, 2, 2, 180, 20, 220, 180, 20, None, None, 0., 1, False, False,
                         history=((1, 0, 'allin', 200, 10, 30, 0, 190, 2),), stacks=(180, 0), bets=(20, 200))
-        calls = regret_mix(learner.average, *learned._every_hand(o, F.CASH), np.full(169, 0b11))[:, 1]
+        x, hands = learned._every_hand(o, F.CASH)
+        q = forward(learner.average, x, hands)[3]
+        calls = 1 / (1 + np.exp((q[:, 0] - q[:, 1]) / (.1 * np.exp(-1.5 * x[:, 27]))))
         best, worst = ([class_name(c) in hands for c in range(169)] for hands in (
             {'AA', 'KK', 'QQ', 'JJ', 'TT', '99', 'AKs', 'AKo', 'AQs', 'AQo'},
             {'72o', '82o', '83o', '92o', '62o', '73o', '63o', '42o', '32o', '43o'}))
         self.assertEqual((sum(best), sum(worst)), (10, 10))
         self.assertGreater(calls[best].mean(), .8)
-        self.assertLess(calls[worst].mean(), .7)
+        self.assertLess(calls[worst].mean(), .5)
+
+    def test_close_actions_are_all_played_and_raise_sizes_share_one_part(self):
+        """Folding, calling and raising start out equal. Only the small blind may call when everybody has folded."""
+        from pokerlab.valuenet.learner import SIZES, init
+        w = {k: np.zeros_like(v) for k, v in init(SIZES, np.random.default_rng(1)).items()}
+        for seat in (5, 0):
+            o = opening(seat)
+            pot = np.exp(-1.5 * F.features(o)[0][27])
+            holes = [('2c', '3d'), ('4c', '5d'), ('6c', '7d'), ('8c', '9d'), ('Tc', 'Jd'), ('Qc', 'Kd')]
+            holes[seat] = o.hole
+            for gap, expected in ((0., 1.), (.05, np.exp(-1)), (.5, np.exp(-10))):  # worse than folding, in pots
+                w['b4'][1:] = -gap * pot
+                policy = native.learning_policy(native.NativeNet(w, fold=True), heat=.05)
+                p = native.mix_at(policy, o, [2000] * 6, holes, ['2h', '3h', '4h', '5h', '6h'])
+                self.assertAlmostEqual(p.sum(), 1)
+                self.assertAlmostEqual(p[1] / p[0], expected if seat == 0 else 0, places=4)
+                self.assertAlmostEqual(p[2:].sum() / p[0], expected, places=4)
+            self.assertEqual(F.limps_in(o), seat == 5)
+
+    def test_all_labels_of_a_run_are_kept_and_later_rounds_drawn_more_often(self):
+        from pokerlab.valuenet.learner import BLOCK, SIZES, History, Learner, init
+        rng, n = np.random.default_rng(8), 1024
+        history = History(4, n, F.CASH)
+        for r in range(4):
+            x = np.full((n, F.CASH), r, dtype=np.float16)
+            history.add(x, np.arange(n) % 169, np.full(n, 0b100011, dtype=np.uint16), np.full((n, 9), r), np.full((n, 9), 9 - r), rng)
+        learner = Learner(init(SIZES, rng), history, rng, fold=True, mix=True, labels='often', power=1)
+        x, cls, legal, y = learner.batch(1000)
+        self.assertEqual((len(x), sorted(set(legal.sum(1)))), (1000, [3.]))
+        np.testing.assert_array_equal(x[:, 0], 9 - y[:, 0])
+        self.assertGreater(len(set(cls[:BLOCK].tolist())), 100)  # neighbours are not from the same few hands
+        for power in (1, 3):
+            rounds, share = history.starts(rng, 4000, 4 * BLOCK, power) // n, np.diff(np.arange(5.) ** (power + 1))
+            np.testing.assert_allclose([(rounds == r).mean() for r in range(4)], share / share.sum(), atol=.02)
+
+    def test_strength_tables_agree_with_sampling(self):
+        """Two flops and turns that differ only in the names of the suits share a row, which fits what sampling finds."""
+        lib, rng = native.lib(), random.Random(12)
+        for street, boards, rows, runouts in ((3, 22_100, 1755, 60), (4, 270_725, 16_432, 0)):
+            ids, turns = np.zeros(boards, dtype=np.uint16), np.zeros(boards, dtype=np.uint8)
+            cards = np.zeros((rows, street), dtype=np.uint8)
+            self.assertEqual(lib.api_boards(street, native._ptr(ids), native._ptr(turns), native._ptr(cards)), rows)
+            self.assertEqual(len(np.unique(ids)), rows)
+            row = rng.randrange(rows)
+            out = np.zeros((1, 1326, 5), dtype=np.uint16)
+            lib.api_strengths(street, native._ptr(cards), native.C.c_long(row), native.C.c_long(row + 1), runouts,
+                              native.C.c_uint64(5), native._ptr(out))
+            board, gaps, k = tuple(CARD_TEXT[c] for c in cards[row]), [], 0
+            for a in range(52):
+                for b in range(a + 1, 52):
+                    if a not in cards[row] and b not in cards[row] and rng.random() < .05:
+                        gaps.append(out[0, k] / 65535 - np.array(F.strength((CARD_TEXT[a], CARD_TEXT[b]), board)))
+                    k += 1
+            gaps = np.abs(gaps)
+            self.assertLess(gaps[:, :2].max(), 1e-4)
+            self.assertLess(gaps[:, 2:].mean(), .03 if street == 3 else .01)
+
+    def test_fitting_in_c_agrees_with_numpy(self):
+        from pokerlab.valuenet import learner as train
+        if not native.fitter():
+            self.skipTest('no matrix unit')
+        rng = np.random.default_rng(4)
+        x = (rng.random((8192, F.CASH)) * (rng.random((8192, F.CASH)) < .4)).astype(np.float16)
+        cls, mask, y = rng.integers(0, 169, 8192).astype(np.uint8), rng.integers(2, 512, 8192).astype(np.uint16) | 2, rng.random((8192, 9))
+        start, results = train.init(train.SIZES, rng), []
+        for fast in (True, False):
+            one = train.Learner({k: v.copy() for k, v in start.items()}, 8192, np.random.default_rng(1), fold=True)
+            one.store(x, cls, mask, y.astype(np.float32))
+            if not fast:
+                one.fit = lambda *a: float(np.mean([one.step(*a[1:]) for _ in range(a[0])]))
+            results.append((one.fit(30, 1024, 1e-3), one.average))
+        self.assertAlmostEqual(results[0][0] / results[1][0], 1, places=2)
+        for k in train.KEYS:
+            moved = np.linalg.norm(results[1][1][k] - start[k])
+            self.assertLess(np.linalg.norm(results[0][1][k] - results[1][1][k]), .2 * moved, k)
 
     def test_a_critic_sees_only_what_hands_really_brought_in(self):
         mix = native.NativeNet(network('balanced.npz').w, fold=True)
@@ -433,7 +509,7 @@ class NativeSimulatorTests(unittest.TestCase):
         learner = train.Learner(train.init(train.SIZES, rng), 60_000, rng, rate=.02)
         learner.collect(ThreadPoolExecutor(2), 2, lambda k, n: native.generate(s55, pool, None, cfg, 5 + k, n), 60_000)
         self.assertEqual(learner.buffer.count, 60_000)
-        rows = learner.buffer.batch(rng, 20_000)
+        rows = learner.batch(20_000)
         before = train.gradients(learner.average, *rows)[0]
         learner.fit(220, 2048, 1e-3)
         self.assertLess(train.gradients(learner.average, *rows)[0], .97 * before)

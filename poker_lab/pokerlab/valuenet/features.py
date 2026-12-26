@@ -18,7 +18,6 @@ The starting hand itself (one of 169 classes) enters separately.
 """
 from functools import lru_cache
 import math
-import random
 
 import eval7
 import numpy as np
@@ -32,7 +31,7 @@ ACTIONS = ('fold', 'call') + tuple(f'raise_{round(100 * f)}' for f in SIZES) + (
 READS = ('hands', 'vpip', 'pfr', 'three', 'three_opp', 'cbet', 'cbet_opp', 'fold_bet', 'fold_bet_opp', 'post_aggr',
          'post_call', 'post_fold', 'saw_flop', 'wtsd')
 NO_READS = (0,) * len(READS)
-SAMPLES = 200
+RIVALS = 9400  # opponents' hands looked at in `strength`, spread evenly over the cards to come
 _INDEX = {c: i for i, c in enumerate(CARD_TEXT)}
 _BIT = [1 << k for k in range(13)]
 _STRAIGHTS = [31 << k for k in range(9)] + [0x100F]
@@ -56,6 +55,47 @@ def _board_values(board):
     return values, live
 
 
+def _value(a, b, c, d, count):
+    """Value of the best five of `count` cards, from the ranks held in each suit as bit masks (integer arrays).
+
+    Bigger is better, and equal hands get equal numbers, as with eval7.evaluate.
+    """
+    number, top, five, run = _RANKS
+    ranks, two = a | b | c | d, a ^ b ^ c ^ d
+    two, twice = ranks ^ two, count - number[ranks]
+    three, four = ((a & b) | (c & d)) & ((a & c) | (b & d)), a & b & c & d
+    flush = np.where(number[a] >= 5, a, np.where(number[b] >= 5, b, np.where(number[c] >= 5, c, np.where(number[d] >= 5, d, 0))))
+    out = five[ranks]
+    out = np.where(twice == 1, 1 << 24 | top[two] << 16 | (five[ranks ^ two] >> 4 & 0xFFF0), out)
+    high = top[two]
+    low = top[two & ~(1 << high)]
+    out = np.where((twice >= 2) & (two > 0),
+                   2 << 24 | high << 16 | low << 12 | top[ranks & ~(1 << high) & ~(1 << low)] << 8, out)
+    out = np.where((twice == 2) & (two == 0), 3 << 24 | top[three] << 16 | (five[ranks ^ three] >> 4 & 0xFF00), out)
+    out = np.where(run[ranks] > 0, np.maximum(out, 4 << 24 | run[ranks] << 16), out)
+    out = np.where(flush > 0, np.maximum(out, 5 << 24 | five[flush]), out)
+    rest = (two | three) & ~(1 << top[three])
+    out = np.where((twice >= 3) & (three > 0) & (rest > 0), np.maximum(out, 6 << 24 | top[three] << 16 | top[rest] << 12), out)
+    out = np.where(four > 0, 7 << 24 | top[four] << 16 | top[ranks & ~(1 << top[four])] << 12, out)
+    return np.where((flush > 0) & (run[flush] > 0), 8 << 24 | run[flush] << 16, out)
+
+
+def _rank_tables():
+    """For every set of ranks: how many, the highest, the best five packed into a number, and the top of a straight."""
+    number, top, five, run = (np.zeros(8192, dtype=np.int64) for _ in range(4))
+    for m in range(1, 8192):
+        ranks = [r for r in range(12, -1, -1) if m >> r & 1]
+        number[m], top[m] = len(ranks), ranks[0]
+        five[m] = sum(r << 16 - 4 * k for k, r in enumerate(ranks[:5]))
+        run[m] = next((r for r in range(12, 3, -1) if m >> r - 4 & 31 == 31), 3 if m & 0x100F == 0x100F else 0)
+    return number, top, five, run
+
+
+_RANKS = _rank_tables()
+_SUITS = np.array([[1 << (c >> 2) if c & 3 == s else 0 for c in range(52)] for s in range(4)], dtype=np.int64)
+_PAIRS = _SUITS[:, COMBO_A] | _SUITS[:, COMBO_B]
+
+
 @lru_cache(maxsize=60_000)
 def strength(hole, board):
     """Percentile now, share of hands that beat us, equity against one random
@@ -71,25 +111,24 @@ def strength(hole, board):
     if len(board) == 5:
         return now, beat, now, 0., 0.
     known = {*hole, *board}
-    deck = [ECARDS[c] for c in CARD_TEXT if c not in known]
-    rng = random.Random(stable_seed(hole, board, 1))
-    base = [ECARDS[c] for c in board]
-    me = [ECARDS[hole[0]], ECARDS[hole[1]]]
-    missing = 5 - len(board)
-    evaluate = eval7.evaluate
-    win = up = down = 0.
-    for _ in range(SAMPLES):
-        picked = rng.sample(deck, missing + 2)
-        opp, full = picked[:2], base + picked[2:]
-        first, x, y = evaluate(base + opp), evaluate(me + full), evaluate(opp + full)
-        if x > y:
-            win += 1
-            up += first > mine
-        elif x == y:
-            win += .5
-        else:
-            down += first < mine
-    return now, beat, win / SAMPLES, up / SAMPLES, down / SAMPLES
+    deck = np.array([_INDEX[c] for c in CARD_TEXT if c not in known])
+    rng, n = np.random.default_rng(stable_seed(hole, board, 1)), len(deck)
+    if len(board) == 4:
+        runs = deck[:, None]
+    else:  # every card comes on the turn and on the river equally often
+        runs = np.concatenate([np.stack([deck, np.roll(deck, -k)], 1) for k in (1, 6, 11, 16, 21)])
+    each = RIVALS // len(runs)
+    rivals = np.flatnonzero(open_)[rng.integers(0, total, (len(runs), each))]
+    clash = ((COMBO_A[rivals][:, :, None] == runs[:, None]) | (COMBO_B[rivals][:, :, None] == runs[:, None])).any(2)
+    table = [_INDEX[c] for c in board]
+    ends = _SUITS[:, table].sum(1)[:, None] + _SUITS[:, runs].sum(2)
+    me = _value(*(ends + _SUITS[:, [a, b]].sum(1)[:, None]), 7)[:, None]
+    them = _value(*(ends[:, :, None] | _PAIRS[:, rivals]).reshape(4, -1), 7).reshape(rivals.shape)
+    fair, before = ~clash, values[rivals]
+    count = fair.sum()
+    return (now, beat, float((((me > them) + .5 * (me == them)) * fair).sum() / count),
+            float(((before > mine) & (me > them) & fair).sum() / count),
+            float(((before < mine) & (me < them) & fair).sum() / count))
 
 
 def _shrink(made, chances, mean, strength_):
@@ -173,6 +212,11 @@ def menu(o):
     if o.max_raise_to - o.bet - o.to_call <= (6 if o.board else 16) * base:
         legal[8] = o.max_raise_to
     return legal
+
+
+def limps_in(o):
+    """Whether calling in `o` means limping in first, which T10 and T12 leave to the small blind."""
+    return o.players > 2 and o.seat > 1 and not o.board and o.min_raise_to is not None and all(r[2] == 'fold' for r in o.history)
 
 
 def effective(o, folded):

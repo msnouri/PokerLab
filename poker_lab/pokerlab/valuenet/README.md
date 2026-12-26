@@ -12,30 +12,45 @@ There are no solver outputs, human hands or expert rules in the training data.
 
 ## Step 1: a balanced player from self-play
 
-`selfplay.py` trains three networks side by side, in the manner of
-[Deep CFR](https://arxiv.org/abs/1811.00164).
+`selfplay.py` trains three networks side by side.
 
 - **Advantages.** Copies of the current player take every seat. At each
   decision every legal action is played out with the same cards and the same
   random draws. The network learns how much better or worse each action did
   than the player's own mix, averaged over the rounds so far with recent ones
-  counting much more. The next player takes each action in proportion to its
-  positive advantage.
+  counting much more.
+- **A soft choice.** The next player prefers the better actions, but it does not
+  switch to them completely. It takes an action that is worse by one *heat*
+  about a third as often as the best one. The heat starts at a fifth of the pot
+  and falls to three hundredths, quickly at first and slowly later. Actions of
+  nearly the same value are therefore all played, whatever small errors the
+  network makes. Such a player
+  approaches an equilibrium of a game in which everybody makes small mistakes,
+  and an ordinary one as the heat falls
+  ([Sokota and others, 2023](https://arxiv.org/abs/2206.05825)).
 - **The critic.** Playing a hand to the end once says little about an action,
   because most of the result is the luck of the cards still to come. The critic
   learns what a spot is worth to the current player from what its hands really
   brought in. Most labels then stop at the player's next decision and count the
   critic's value. That removes about seven eighths of the variance before the
   flop.
-- **The average.** Those players keep correcting each other and never settle.
-  Their average does. The third network learns how often the players of all
-  rounds took each action, with later rounds counting more. That is T12. It
-  skips anything it would do less than one time in twenty, which is mostly left
-  over from early rounds.
+- **The average.** The players of single rounds still wander. The third network
+  learns how often the players of all rounds took each action, with round t
+  counting in proportion to t. That is T12. It skips anything it would do less
+  than one time in twenty, which is mostly left over from hotter rounds.
 
-These players fold, call, bet half the pot, the pot or everything. Fifteen
-percent of the raises they face get another size, so they also learn to answer
-bets they would not make.
+These players fold, call, bet half the pot, the pot, two and a half times the
+pot or everything. When everybody before them has folded they raise or fold, and
+only the small blind may just call. Pluribus started out calling there from every
+seat and stopped by itself
+([Brown and Sandholm, 2019](https://doi.org/10.1126/science.aay2400)).
+Opponents in training do other things now and then: a fifth of their raises get
+the next smaller or larger size, and one time in twenty they call where these
+players never would. So T12 also learns to answer what it does not do itself.
+
+The luck in the labels is what limits the result. Every one of the fifty
+million labelled decisions of a run is therefore kept, on disk, and used about
+four times.
 
 ## Step 2: what each action is worth
 
@@ -73,8 +88,8 @@ difference has to be depends on how well T10 knows the players still in the
 hand. It is measured against the pot, after calling, plus what the best action
 wins:
 
-- **three tenths of that among strangers.** T10 then plays much like T12 and
-  mostly removes its mistakes.
+- **three tenths of that among strangers.** T10 then plays much like T12 and only
+  removes its larger mistakes.
 - **falling towards one tenth as records grow.** It is two tenths after 25 hands
   with a player and an eighth after 200. The values take the records as input.
   Someone who folds or calls too much makes some actions clearly better, and
@@ -82,9 +97,9 @@ wins:
 
 The margin matters more than the values do. A player who always takes the
 best-valued action never mixes and acts on every small error. A network trained
-only against it won 1,617 bb/100 from it heads-up, almost three times what one
-won from S55. A margin of a tenth brought that down to 350 and three tenths to
-218, while T12's own mix lost 480
+only against it won 655 bb/100 from it heads-up, more than one won from S55. A
+margin of a tenth brought that down to 114 and three tenths to 87, about what
+T12's own mix loses
 ([results](../../library_results/README.md#policies-that-learned-by-playing)).
 Someone who first builds up a false record could therefore win more from T10
 than a stranger can.
@@ -95,10 +110,11 @@ balanced strategy only when it is confident enough in its read, and
 [CS-RNR](https://arxiv.org/abs/2607.28520) limits how much it may risk by
 leaving it. T10 has no such guarantee.
 
-T10 keeps to raises up to the size of the pot, and goes all-in for at most six
-times the pot. T12 rarely met larger bets and answers them badly, and the bots
-fold nearly everything to them, so their values mean little anywhere else. T11
-uses every size.
+T10 and T12 go all-in for at most six times the pot. In training T12 could do it
+for more before the flop. After a raise and a call it moved all-in for a hundred
+big blinds with hands such as ace-queen, because its opponents nearly always
+folded. T10's values for such bets would also come from bots that fold nearly
+everything to them. T11 makes them whenever its values say so.
 
 ## Tournaments
 
@@ -123,8 +139,51 @@ These are worth knowing before you change the training.
 - **Learning values against recent copies of itself.** Always taking the best
   action made the copies chase each other. After 30 rounds aces were worth more
   than 50 big blinds before the flop, because everyone paid them off, and the
-  network lost to S55 heads-up. Regret matching does not run away like that,
+  network lost to S55 heads-up. Players that mix do not run away like that,
   which is why T12 comes first.
+- **Regret matching.** The first T12 took each action in proportion to its
+  positive advantage, as Deep CFR does. Near an equilibrium all advantages are
+  close to zero, so small fitting errors decided which of them were positive, and
+  three raise sizes had three chances against one call. It raised or folded where
+  strong players call: with the hands of professional players it called 17 % of
+  the bets on the flop, and they called 44 %. A network trained against it won
+  480 bb/100. More rounds, more labels and a larger network did not help. The soft
+  choice did. A comparison of such methods on smaller games came to a similar
+  result ([Rudolph and others, 2026](https://arxiv.org/abs/2502.08938)).
+- **Cooling too fast.** With a final heat of a fiftieth of the pot in a run of 180
+  rounds the players started to chase each other again, and a trained opponent
+  won three times as much as with a final heat of a sixteenth. A thirtieth
+  works after a thousand rounds.
+- **Averaging only the last players.** When round t counted with its cube, a
+  trained opponent won 278 bb/100 heads-up from the average and 63 from five
+  copies of it. In proportion to t it won about 100 and 40 in the same run. The
+  last players take turns in beating each other, and only a long average evens
+  that out.
+- **Using few labels often.** Earlier runs kept four million labels in memory and
+  used each about sixteen times. With 2.4 million labels of one player, four
+  uses led to much better actions on fresh hands than twenty, and a network
+  twice as wide did worse after twenty than the player it was meant to improve.
+  Twice as many labels helped again.
+- **No large bet of its own.** T12 used to choose between half the pot, the pot
+  and all-in. It met larger bets only by chance, made with any hand, and learned
+  to raise them far too often. In a short run a trained opponent won
+  276 bb/100 with every size and 158 with sizes up to the pot. Now two and a
+  half times the pot is one of T12's own sizes, so both sides of such a bet are
+  learned.
+- **Calling first in.** With calls allowed from every seat the network called
+  with a quarter of its hands on the button and folded too many of the others.
+  Without them it opens more and agrees more often with the professionals.
+- **Labels averaged over every hand the opponents could hold.** They have an
+  eighth of the variance. But every value then rests on the critic's values of
+  later spots, and errors travelled from the river to the flop. In the same time
+  the result was more beatable than with single hands and a critic that only
+  learns from real results.
+- **Never doing what is worth less than folding.** In an equilibrium nothing is.
+  T10 does it now and then, mostly with weak calls, so it was made to leave out
+  everything that its values put a tenth of the pot below folding. It then
+  folded a little more, and trained opponents learned to bluff it. They won 108
+  bb/100 heads-up instead of 87, 94 instead of 48 from five copies, and 26 % of
+  the prizes in a sit and go instead of 23 %.
 - **Valuing actions by the network's own play.** It outplays T12 and the bots
   after the flop, so limping showed a profit with every hand, seven-deuce
   included. That is true for the network and bad advice for anyone else. T11
@@ -165,6 +224,7 @@ an `Observation`, so they cannot leak in.
 | `balanced.npz`, `balanced_prizes.npz` | T12 in the same two games |
 | `net.py`, `features.py` | Everything the app needs. numpy only |
 | `sim.c`, `native.py` | A fast simulator in C and its Python wrapper. Used for training and checks, never by the app |
+| `fit.c` | The fitting step in C, for processors with a matrix unit. Others use the numpy version in `learner.py` |
 | `learner.py`, `selfplay.py`, `train.py`, `tour.py` | Training |
 | `evaluate.py`, `respond.py` | Checks: sessions, tough tables, table sizes, exploitability, calibration and opening ranges |
 
@@ -187,7 +247,9 @@ python -m pokerlab.valuenet.tour --exploit      # exploiter_prizes.npz
 python -m pokerlab.valuenet.evaluate            # library_results/value_network.json
 ```
 
-This needs numpy, scipy and a C compiler, and no graphics card. The networks in
-this folder went through several runs while the method above took shape, each
-starting from the one before. Their training log lists them. The commands above
-follow the final method from nothing, and that has not been repeated in full.
+This needs numpy, scipy, a C compiler and about 28 GB of free disk space for the
+labels of the first command (set `TMPDIR` to choose where), and no graphics card.
+On two cores the first command took 40 minutes and the second 20. T10's and
+T12's networks come from one run of this method, from nothing. Another seed
+gives other weights, and how beatable they are varies from run to run. T11's
+networks are older. They were trained the same way against the same bots.

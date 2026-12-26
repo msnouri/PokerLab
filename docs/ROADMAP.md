@@ -44,6 +44,11 @@ Versions after 1.1 are proposed experiments. Their policy IDs are reserved for p
   ([how](../poker_lab/pokerlab/valuenet/README.md)). It reads each opponent's
   record, values prize money in sit and gos, coaches in the lab by default and
   prices the mistakes in the review window.
+- **A test from outside this lab.** `python -m pokerlab.pluribus` compares any
+  policy with the 91,356 decisions that Pluribus and thirteen professionals made
+  in their published match
+  ([results](../poker_lab/library_results/README.md#next-to-pluribus-and-the-professionals)).
+  Nothing is trained on those hands.
 - **Linux capture.** X11 window capture and the Wayland sharing picker
   ([guide](LINUX.md)).
 
@@ -54,12 +59,16 @@ Versions after 1.1 are proposed experiments. Their policy IDs are reserved for p
    Pluribus) is the step that made research agents strong, and T10's values are
    what such a search needs at its leaves.
 2. **A player that is harder to beat.** `valuenet/respond.py` measures how much
-   a network trained only against T10 or T12 wins from it. More self-play, a
-   larger network and more than three bet sizes should all shrink that number.
+   a network trained only against T10 or T12 wins from it. The second training
+   brought that from 218 to 87 bb/100 heads-up and from 109 to 48 at a table of
+   six. More self-play and more bet sizes should shrink it further. Next to
+   strong players T10 still raises too often against a bet on the flop and the
+   turn, and it folds too many hands in the big blind.
 3. **Ranges and records for people.** The range model and the network learned
-   from this repository's bots and from self-play. Refitting them with real
-   hand histories would make them mean something against people, which needs the
-   import below.
+   from this repository's bots and from self-play. The hands of Pluribus show
+   how close they come to strong players, but there are too few of them to learn
+   from, and nothing about ordinary ones. Refitting with real hand histories
+   needs the import below.
 
 ## Tooling
 

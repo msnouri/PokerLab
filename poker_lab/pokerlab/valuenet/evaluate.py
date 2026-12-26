@@ -9,8 +9,9 @@
 - calibration: what T10 says its action is worth against what that action won,
   with T12 in the other seats and playing the rest of the hand;
 - exploitability: what a network trained only against each policy wins from it
-  heads-up, a lower bound (respond.py), and the same for T10 with other margins.
-  Two networks are trained each time and the better one counts;
+  heads-up, at full tables and in sit and gos, a lower bound (respond.py), and
+  the same for T10 with other margins. Two networks are trained each time and
+  the better one counts;
 - opening ranges: how often T10 and T12 open from each seat, next to the
   published solver frequencies that T02 uses.
 
@@ -34,7 +35,7 @@ from ..ranges import class_name
 from ..strategies import selectable_strategies
 from . import native
 from .net import DEEP, network
-from .respond import respond
+from .respond import respond, respond_prizes
 from .tour import PAY
 from .train import opponents
 
@@ -51,6 +52,15 @@ def players():
             'T11': native.net_policy(net['exploiter.npz'], soft=True), 'T12': native.average_policy(net['balanced.npz'])}
 
 
+def prize_players():
+    """The same policies in sit and gos."""
+    net = {name: native.NativeNet(network(name).w, fold=True)
+           for name in ('tournament.npz', 'exploiter_prizes.npz', 'balanced_prizes.npz')}
+    return {'S55': players()['S55'], 'T10': native.net_policy(net['tournament.npz'], base=net['balanced_prizes.npz']),
+            'T11': native.net_policy(net['exploiter_prizes.npz'], soft=True),
+            'T12': native.average_policy(net['balanced_prizes.npz'])}
+
+
 def with_margin(margin):
     """T10 as it plays among strangers, leaving T12's mix for smaller or larger gains. None: always the best action."""
     net, mix = native.NativeNet(network('weights.npz').w), native.NativeNet(network('balanced.npz').w, fold=True)
@@ -60,23 +70,36 @@ def with_margin(margin):
 def exploiter(job):
     """What one network wins after training against one policy. Runs in a process of its own."""
     name, depth, seats, seed, rounds = job
+    if depth == 'prizes':
+        return job, respond_prizes(prize_players()[name], PAY, rounds, seed=seed, workers=1)
     policy = players()[name] if isinstance(name, str) else with_margin(name[0])
     return job, respond(policy, depth, rounds, seed=seed, workers=1, players=seats, deals=200_000 if seats == 2 else 60_000)
 
 
-def exploitability(rounds, processes=2):
+def exploitability(rounds, last=None, processes=2):
     """By policy, depth and table size, what the better of two exploiters wins at a table of copies of that policy.
-    (margin,) stands for `with_margin`."""
+    (margin,) stands for `with_margin`, and 'prizes' in place of a depth for sit and gos. S55 and T11 are taken from
+    `last`, earlier results, when given."""
     who = [(name, depth, 2) for name in ('T10', 'T12', 'S55', 'T11') for depth in (100, 12)]
-    who += [((None,), 100, 2), ((.1,), 100, 2)] + [(name, 100, seats) for seats in (6, 5) for name in ('T10', 'S55')]
+    who += [((margin,), 100, 2) for margin in (None, .1)]
+    who += [('T10', 100, 6), ('T12', 100, 6), ('S55', 100, 6), ('T10', 100, 5), ('S55', 100, 5)]
+    who += [(name, 'prizes', 6) for name in ('T10', 'T12', 'S55')]
     os.environ.update(OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')  # one core for each process
     best = {}
+    if last:
+        for name, depth, seats in [spot for spot in who if spot[0] in ('S55', 'T11')]:
+            row = last['exploitability_sit_and_gos'][name] if depth == 'prizes' else \
+                last['exploitability_heads_up'][name][f'{depth}bb'] if seats == 2 else \
+                last['exploitability_full_tables_100bb'][str(seats)][name]
+            best[name, depth, seats] = tuple(row.values())
+        who = [spot for spot in who if spot not in best]
     with multiprocessing.get_context('spawn').Pool(processes) as pool:
         for (*spot, seed, _), result in pool.imap_unordered(
                 exploiter, [(*spot, seed, rounds) for spot in who for seed in (1, 2)]):
             print('exploiter', seed, 'against', *spot, tuple(round(v, 1) for v in result), flush=True)
             best[tuple(spot)] = max(best.get(tuple(spot), result), result)
-    return {spot: {'loses_at_least_bb_per_100': round(won, 1), 'ci95': round(ci, 1)} for spot, (won, ci) in best.items()}
+    unit = {spot: 'trainee_wins_percent_of_prizes' if spot[1] == 'prizes' else 'loses_at_least_bb_per_100' for spot in best}
+    return {spot: {unit[spot]: round(won, 1), 'ci95': round(ci, 1)} for spot, (won, ci) in best.items()}
 
 
 def interval(per_session):
@@ -125,12 +148,7 @@ def table_sizes(pool, count, seed=36_000_001):
 
 def tournaments(pool, entrants=6, count=20_000, seed=35_000_001):
     """Share of the prize pool in turbo sit and gos against random line-ups. An even share is one over `entrants`."""
-    net = {name: native.NativeNet(network(name).w, fold=True)
-           for name in ('tournament.npz', 'exploiter_prizes.npz', 'balanced_prizes.npz')}
-    policy = {'S55': players()['S55'], 'T10': native.net_policy(net['tournament.npz'], base=net['balanced_prizes.npz']),
-              'T11': native.net_policy(net['exploiter_prizes.npz'], soft=True),
-              'T12': native.average_policy(net['balanced_prizes.npz'])}
-    out = {}
+    policy, out = prize_players(), {}
     for name, who, reads in (('S55', 'S55', False), ('T10 without records', 'T10', False), ('T10', 'T10', True),
                              ('T11', 'T11', True), ('T12', 'T12', True)):
         share = native.sng_play(policy[who], pool, entrants, 'turbo', count, seed, PAY, use_reads=reads)[0]
@@ -151,8 +169,7 @@ def calibration(count=400_000, seed=33_000_001, workers=2):
     x, cls, mask, y, info = (np.concatenate([p[i] for p in parts]) for i in range(5))
     q = np.concatenate([net.values(x[k:k + 50_000].astype(np.float32), cls[k:k + 50_000]) for k in range(0, len(x), 50_000)])
     legal = (mask[:, None] >> np.arange(native.NACT)) & 1
-    legal[:, 6:8] = 0  # T10 does not raise more than the pot, except all-in for a few times the pot
-    legal[x[:, 27] > np.log1p(DEEP) / 3, 8] = 0
+    legal[x[:, 27] > np.log1p(DEEP) / 3, 8] = 0  # T10 goes all-in only for a few times the pot
     best = np.where(legal, q, -np.inf).argmax(1)
     rows, unit = np.arange(len(x)), info[:, 0]
     said, won = q[rows, best] * unit, y[rows, best] * unit
@@ -192,8 +209,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--sessions', type=int, default=1200)
     parser.add_argument('--rounds', type=int, default=16, help='training rounds of each exploiter')
+    parser.add_argument('--keep', action='store_true', help='S55 and T11 have not changed: take how beatable they are '
+                                                            'from the results already there')
     parser.add_argument('--out', default=str(OUT))
     args = parser.parse_args()
+    last = json.loads(Path(args.out).read_text()) if args.keep else None
+    native.strength_tables()
     rng = random.Random(41)
     pool = opponents(seed=9_001, count=400)  # other random styles than the training field
     result = {'schema_version': 1, 'hands_per_session': 300, 'sessions': args.sessions, 'depth_bb': 100, 'players': 6}
@@ -208,14 +229,15 @@ def main():
     result['sit_and_gos_random_lineups'] = tournaments(pool)
     result['sit_and_gos_by_entrants'] = {seats: tournaments(pool, seats) for seats in (5, 4, 3)}
     result['calibration_five_T12'] = calibration()
-    lost = exploitability(args.rounds)
+    lost = exploitability(args.rounds, last)
     result['exploitability_heads_up'] = {name: {f'{depth}bb': lost[name, depth, 2] for depth in (100, 12)}
                                          for name in ('S55', 'T10', 'T11', 'T12')}
     result['exploitability_by_margin_100bb'] = {
         'none, always the best action': lost[(None,), 100, 2], '0.1': lost[(.1,), 100, 2],
         '0.3, T10': lost['T10', 100, 2], 'no values, T12': lost['T12', 100, 2]}
-    result['exploitability_full_tables_100bb'] = {seats: {name: lost[name, 100, seats] for name in ('S55', 'T10')}
-                                                  for seats in (6, 5)}
+    result['exploitability_full_tables_100bb'] = {
+        seats: {name: lost[name, 100, seats] for name in ('S55', 'T10', 'T12') if (name, 100, seats) in lost} for seats in (6, 5)}
+    result['exploitability_sit_and_gos'] = {name: lost[name, 'prizes', 6] for name in ('S55', 'T10', 'T12')}
     result['opening_ranges_100bb'] = {
         name: {**{sid: opening_range(sid, seat) for sid in ('T10', 'T11', 'T12')},
                'published_solver_raise': open_frequency(seat, 6) if seat else None}

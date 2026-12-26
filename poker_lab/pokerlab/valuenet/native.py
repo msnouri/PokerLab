@@ -22,7 +22,7 @@ from ..ranges import class_index, class_name
 from .features import effective
 from .net import FLOOR, MARGINS
 
-SOURCE = Path(__file__).with_name('sim.c')
+SOURCE, FITTER = Path(__file__).with_name('sim.c'), Path(__file__).with_name('fit.c')
 NACT, CASH, DENSE, VDENSE, NCLASS, NCNT = 9, 226, 242, 32, 169, 14
 SPEEDS = ('regular', 'turbo', 'hyper')
 PARAMS = ('open_fraction', 'late_bonus', 'value_equity', 'call_margin', 'bet_pot', 'bluff', 'semi_bluff', 'cbet',
@@ -31,7 +31,7 @@ PARAMS = ('open_fraction', 'late_bonus', 'value_equity', 'call_margin', 'bet_pot
 READS = ('hands', 'vpip', 'pfr', 'three', 'three_opp', 'cbet', 'cbet_opp', 'fold_bet', 'fold_bet_opp', 'post_aggr',
          'post_call', 'post_fold', 'saw_flop', 'wtsd')
 PARAM, POSITIONAL, MDF, COMBINED, NET = range(5)
-VALUES, REGRETS, AVERAGE = range(3)
+VALUES, ADVANTAGES, AVERAGE = range(3)
 CARD = {c: i for i, c in enumerate(CARD_TEXT)}
 _LOCK = threading.Lock()
 
@@ -60,14 +60,14 @@ class VNet(C.Structure):
 class Pol(C.Structure):
     _fields_ = [('kind', C.c_int), ('p', Params), ('net', C.POINTER(Net)), ('soft', C.c_int), ('mode', C.c_int),
                 ('floor', C.c_double), ('strange', C.c_double), ('known', C.c_double), ('critic', C.POINTER(Net)),
-                ('base', C.POINTER(Net))]
+                ('base', C.POINTER(Net)), ('heat', C.c_double)]
 
 
 class Config(C.Structure):
     _fields_ = [('max_session', C.c_int), ('max_warm', C.c_int)] + \
                [(k, C.c_double) for k in ('explore', 'hu_share', 'short_share', 'equal_share', 'tough_share',
                                           'soft_share', 'keep_preflop', 'anonymous', 'cut', 'odd')] + \
-               [('fixed_players', C.c_int), ('fixed_depth', C.c_int)]
+               [('fixed_players', C.c_int), ('fixed_depth', C.c_int), ('limps', C.c_double)]
 
 
 def _is_x86():
@@ -78,18 +78,18 @@ def compiler():
     return os.environ.get('CC') or shutil.which('cc') or shutil.which('gcc') or shutil.which('clang')
 
 
-def build():
+def build(source=SOURCE):
     cc = compiler()
     if not cc:
         raise RuntimeError('Training needs a C compiler (cc, gcc or clang).')
-    flags = ['-O3', '-ffast-math', '-funroll-loops', '-shared', '-fPIC']
+    flags = ['-O3', '-ffast-math', '-funroll-loops', '-shared', '-fPIC', '-pthread']
     if sys.platform != 'darwin':
         flags += ['-march=native', '-mprefer-vector-width=512'] if _is_x86() else ['-march=native']
-    key = hashlib.sha256(SOURCE.read_bytes() + ' '.join([cc] + flags).encode()).hexdigest()[:16]
-    target = Path(tempfile.gettempdir()) / f'pokerlab-sim-{key}.so'
+    key = hashlib.sha256(source.read_bytes() + ' '.join([cc] + flags).encode()).hexdigest()[:16]
+    target = Path(tempfile.gettempdir()) / f'pokerlab-{source.stem}-{key}.so'
     if not target.exists():
         partial = target.with_suffix(f'.{os.getpid()}')
-        subprocess.run([cc, *flags, str(SOURCE), '-o', str(partial), '-lm'], check=True)
+        subprocess.run([cc, *flags, str(source), '-o', str(partial), '-lm'], check=True)
         partial.replace(target)
     return target
 
@@ -104,7 +104,7 @@ def _load():
     from ..library.positional import ordering
     native = C.CDLL(str(build()))
     native.api_eval.restype = C.c_uint32
-    native.api_generate.restype = C.c_long
+    native.api_generate.restype = native.api_boards.restype = C.c_long
     native.api_sng_play.restype = native.api_sng_generate.restype = C.c_long
     native.api_table_value.restype = C.c_double
     table, rank = preflop_table(), ordering()
@@ -120,6 +120,52 @@ def _load():
 
 def _ptr(array):
     return array.ctypes.data_as(C.c_void_p)
+
+
+@lru_cache(maxsize=1)
+def fitter():
+    """The fast fitting step of fit.c, or None on processors without a matrix unit."""
+    native = C.CDLL(str(build(FITTER)))
+    if not native.fit_ready():
+        return None
+    native.fit_run.restype = C.c_double
+    return native
+
+
+def fit(flat, moments, average, sizes, store, labels, at, batch, lr, done, most, rate, mix, threads=2):
+    """Steps of Adam, one for every row of `at`, which says where the blocks of its batch begin in the store.
+    Returns the summed loss."""
+    dims, at = (C.c_int * 6)(store.x.shape[1], NCLASS, *sizes, NACT), np.ascontiguousarray(at, dtype=np.int64)
+    return fitter().fit_run(_ptr(flat), _ptr(moments[0]), _ptr(moments[1]), _ptr(average), C.c_long(len(flat)), dims,
+                            _ptr(store.x), _ptr(store.cls), _ptr(store.legal), _ptr(labels), _ptr(at), len(at), batch,
+                            C.c_double(lr), C.c_long(done), C.c_double(most), C.c_double(rate), int(mix), threads)
+
+
+@lru_cache(maxsize=1)
+def strength_tables(workers=2, runouts=200):
+    """Let the simulator look up hand strength on the flop and turn. The tables take about two minutes to compute
+    and 240 MB, and stay in the cache folder."""
+    from concurrent.futures import ThreadPoolExecutor
+    kept = []
+    for nb, boards, most in ((3, 22_100, 1755), (4, 270_725, 16_432)):
+        ids, turns = np.zeros(boards, dtype=np.uint16), np.zeros(boards, dtype=np.uint8)
+        rows = np.zeros((most, nb), dtype=np.uint8)
+        made = lib().api_boards(nb, _ptr(ids), _ptr(turns), _ptr(rows))
+        assert made == most
+        path = Path(tempfile.gettempdir()) / f'pokerlab-strength-{nb}-{runouts}.npy'
+        if path.exists():
+            data = np.load(path)
+        else:
+            data, step = np.zeros((most, 1326, 5), dtype=np.uint16), 32
+            with ThreadPoolExecutor(workers) as pool:
+                list(pool.map(lambda k: lib().api_strengths(nb, _ptr(rows), C.c_long(k), C.c_long(min(k + step, most)), runouts,
+                                                            C.c_uint64(5), _ptr(data[k:])), range(0, most, step)))
+            partial = path.with_suffix(f'.{os.getpid()}.npy')
+            np.save(partial, data)
+            partial.replace(path)
+        lib().api_use_strengths(nb, _ptr(ids), _ptr(turns), _ptr(data))
+        kept.append((ids, turns, data))
+    return kept
 
 
 def policy(strategy):
@@ -141,12 +187,13 @@ def net_policy(net, soft=False, base=None, margins=MARGINS, critic=None):
                C.pointer(critic.struct) if critic else None, C.pointer(base.struct) if base else None)
 
 
-def regret_policy(net, critic=None):
-    """A player whose network holds advantages. It takes each action in proportion to its positive advantage.
+def learning_policy(net, critic=None, heat=.05):
+    """A player whose network holds advantages. An action that is worse by `heat` pots is taken a third as often.
 
     `critic` is a second network that says what a spot is worth to this player. Training uses it as a shortcut.
     """
-    return Pol(NET, Params(), C.pointer(net.struct), 0, REGRETS, 0., 0., 0., C.pointer(critic.struct) if critic else None)
+    return Pol(NET, Params(), C.pointer(net.struct), 0, ADVANTAGES, 0., 0., 0., C.pointer(critic.struct) if critic else None,
+               None, heat)
 
 
 def average_policy(net, floor=FLOOR):
@@ -199,12 +246,13 @@ def sessions(hero, lineups, players, depth, hands, use_reads, seed, bb=20):
 
 
 def generate(hero, pool, league, config, seed, count):
-    """`count` labelled decisions: features, hand class, legal actions, labels and (unit, street)."""
+    """`count` labelled decisions: features, hand class, legal actions, labels and (unit, street, then how often a
+    player with advantages takes each action)."""
     xs = np.zeros((count, CASH), dtype=np.uint16)
     classes = np.zeros(count, dtype=np.uint8)
     masks = np.zeros(count, dtype=np.uint16)
     labels = np.zeros((count, NACT), dtype=np.float32)
-    info = np.zeros((count, 2), dtype=np.float32)
+    info = np.zeros((count, 2 + NACT), dtype=np.float32)
     made = lib().api_generate(C.byref(hero), pool, len(pool), league, len(league) if league is not None else 0,
                               C.byref(config), C.c_uint64(seed), C.c_long(count), _ptr(xs), _ptr(classes),
                               _ptr(masks), _ptr(labels), _ptr(info))
@@ -233,7 +281,7 @@ def sng_generate(hero, pool, league, config, table, payouts, seed, count):
     classes = np.zeros(count, dtype=np.uint8)
     masks = np.zeros(count, dtype=np.uint16)
     labels = np.zeros((count, NACT), dtype=np.float32)
-    info = np.zeros((count, 2), dtype=np.float32)
+    info = np.zeros((count, 2 + NACT), dtype=np.float32)
     made = lib().api_sng_generate(C.byref(hero), pool, len(pool), league, len(league) if league is not None else 0,
                                   C.byref(config), C.byref(table.struct) if table else None, _ptr(_pay(payouts)),
                                   C.c_uint64(seed), C.c_long(count), _ptr(xs), _ptr(classes), _ptr(masks),

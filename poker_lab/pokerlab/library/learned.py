@@ -35,14 +35,20 @@ def usable(o):
     return len(o.stacks) == o.players and len(o.bets) == o.players
 
 
-def _menu(o, soft):
-    """The actions T10 or T11 chooses between. T10 keeps to raises up to the pot, or all-in for a few times the
-    pot. Its values for larger ones come from tables of T12, who rarely met them, and of bots that fold nearly
-    everything to them."""
-    from ..valuenet.features import effective, menu
+def _menu(o, soft=False):
+    """The actions T11 chooses between when `soft`, and otherwise those of T10 and T12.
+
+    T10 and T12 go all-in only for a few times the pot. When everybody before them has folded they raise or fold,
+    except in the small blind. Pluribus tried calling there too and dropped it by itself (Brown and Sandholm,
+    Science 2019).
+    """
+    from ..valuenet.features import effective, limps_in, menu
     from ..valuenet.net import DEEP
-    behind = effective(o, {r[0] for r in o.history if r[2] == 'fold'})
-    left_out = () if soft else (6, 7) if behind <= DEEP * (o.pot + o.to_call) else (6, 7, 8)
+    left_out = set()
+    if not soft and effective(o, {r[0] for r in o.history if r[2] == 'fold'}) > DEEP * (o.pot + o.to_call):
+        left_out.add(8)
+    if not soft and limps_in(o):
+        left_out.add(1)
     return {k: v for k, v in menu(o).items() if k not in left_out}
 
 
@@ -59,11 +65,11 @@ def _network(o, soft):
 def action_values(o, soft=False, every_size=False):
     """The actions the network chooses between in `o` with what each is worth compared with folding.
 
-    `value` is in big blinds, or in shares of the prize pool when `unit` is 'prize'. `every_size` adds the
-    raises T10 values but never makes, to judge someone else's.
+    `value` is in big blinds, or in shares of the prize pool when `unit` is 'prize'. `every_size` adds what T10
+    values but never does, to judge someone else.
     """
-    from ..valuenet.features import ACTIONS, features
-    legal = _menu(o, soft or every_size)
+    from ..valuenet.features import ACTIONS, features, menu
+    legal = menu(o) if every_size else _menu(o, soft)
     net, scale, unit_name = _network(o, soft)
     x, cls = features(o, soft)
     q = net.values(x[:net.inputs], cls) * scale
@@ -173,8 +179,8 @@ def _forget(o):
 
 def _balanced_mix(o):
     """[(action number, share)] of the balanced player in `o`."""
-    from ..valuenet.features import features, menu
-    legal, net = menu(o), _balanced(o)
+    from ..valuenet.features import features
+    legal, net = _menu(o), _balanced(o)
     x, cls = features(_forget(o))
     p = net.mix(x[None, :net.inputs], np.array([cls]), legal)[0]
     return [(k, float(p[k])) for k in sorted(legal)]
@@ -182,17 +188,15 @@ def _balanced_mix(o):
 
 def action_mix(o):
     """How often the balanced player takes each action in `o`."""
-    from ..valuenet.features import menu
-    legal = menu(o)
+    legal = _menu(o)
     return [{'action': 'fold' if k == 0 else 'call' if k == 1 else 'raise', 'raise_to': legal[k] if k > 1 else None,
              'probability': p} for k, p in _balanced_mix(o) if p > 0]
 
 
 def preflop_mix(o):
     """`action_mix` for all 169 starting hands in this preflop spot, as a 169 x 9 array of probabilities."""
-    from ..valuenet.features import menu
     net = _balanced(o)
-    return net.mix(*_every_hand(_forget(o), net.inputs), menu(o))
+    return net.mix(*_every_hand(_forget(o), net.inputs), _menu(o))
 
 
 def _pick(rows, draw):
@@ -238,7 +242,7 @@ class SoftTableNetwork(ValueNetwork):
 
 
 @register('T12', 'Balanced player · self-play',
-          'Regret matching with networks, in the manner of Deep CFR (pokerlab/valuenet)',
+          'Self-play with networks towards a quantal response equilibrium (pokerlab/valuenet)',
           'Cash games and sit and gos whenever the stacks of all seats are known; T06 otherwise')
 class BalancedPlayer(ValueNetwork):
     def decide(self, o, draw):

@@ -80,7 +80,7 @@ def config(args):
     tough, recognise = (0., 0.) if args.exploit else (args.tough, 1 - args.tough)
     return native.Config(max_session=1, max_warm=0, explore=.10, hu_share=0., short_share=0., equal_share=1.,
                          tough_share=tough, soft_share=recognise, keep_preflop=.5, anonymous=.6,
-                         cut=.8, odd=.15, fixed_players=0, fixed_depth=0)
+                         cut=.8, odd=.2, limps=.05, fixed_players=0, fixed_depth=0)
 
 
 def main():
@@ -121,6 +121,7 @@ def main():
     critic = None if args.exploit else Critic(args.critic, {k: v.copy() for k, v in w.items()}, mix, rng)
     threads, cfg = ThreadPoolExecutor(args.workers), config(args)
     table, table_w, log, start, states = None, None, [], time.time(), 0
+    native.strength_tables(args.workers)
 
     def player(net, critic=None):
         return native.net_policy(net, args.exploit, mix, critic=critic)
