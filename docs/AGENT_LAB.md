@@ -61,7 +61,7 @@ draws one of the 92 heuristic and library policies when the table opens.
 Presets fill all seats at once (mixed, all random, tight, loose-aggressive,
 callers, five copies of S55, five copies of T10). The last one is the hardest
 table: T10 and T12 are by far the hardest to exploit of the policies tested, and
-T10 also uses its record of how you play. S55 loses 67 bb/100 there.
+T10 also uses its record of how you play. S55 loses 62 bb/100 there.
 Untick "Show each opponent's policy" and the table shows `???` instead of the
 policy id, so you have to read each player from how they play.
 
@@ -75,15 +75,16 @@ the chosen depth, which is the setting to use for the short-stack policies.
 
 The lab opens with **T10**. It knows two things, both [learned from simulated
 hands](../poker_lab/pokerlab/valuenet/README.md): how a balanced player mixes
-its actions, and what each action is worth. It plays the balanced mix and leaves
-out every action that is worth clearly less than the best one. Where more than
-one action is left the coach card calls it a close decision.
+its actions, and what each action is worth. Where its mix has more than one
+action and their values are close, the coach card calls it a close decision.
 
 T10 expects capable opponents until their record at your table says otherwise.
-Among strangers it leaves the mix only for a gain of about three tenths of the
-pot. As the reads under each player fill in that falls towards one tenth, and
-the values themselves take the reads into account, so its advice shifts with
-the people you play. T10 and T12 go all-in for up to six times the pot. When
+Among strangers it plays the balanced mix as it is, even where its values prefer
+something else, and the coach card then says so. As the reads under each player
+fill in, it leaves out the actions that are worth less than the best one, first
+only the large differences and after a hundred hands everything from about a tenth of
+the pot. The values themselves take the reads into account, so its advice shifts
+with the people you play. T10 and T12 go all-in for up to six times the pot. When
 everybody before them has folded they raise or fold, and only in the small blind
 do they sometimes just call.
 
@@ -97,8 +98,8 @@ do they sometimes just call.
   for play against people.
 
 T10's values say how an action turns out on average when you play the rest of
-the hand soundly, the way T12 would. They come from simulated hands, run a few
-tenths of a big blind high on average, and are not a solver's answer. T11's
+the hand soundly, the way T12 would. They come from simulated hands and are not a
+solver's answer. T11's
 assume that you go on to outplay everyone, which is why it likes to see cheap
 flops with almost anything.
 

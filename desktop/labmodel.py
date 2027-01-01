@@ -570,14 +570,16 @@ def reasons(facts, result):
             top[r["action"]] = max(top.get(r["action"], r["value"]), r["value"])
         mine = top.pop("call" if result["action"] == "check" else result["action"], 0.)
         other = max(top, key=top.get, default=None)
+        close = details.get("close", True)
         if len(shares) > 1:
-            out.insert(0, "A close decision, so it mixes.")
+            out.insert(0, "A close decision, so it mixes." if close else f"The balanced mix {mix_text(shares, need)}.")
         elif other and mine > top[other]:
             gap = value_text(mine - top[other], details["values"][0]["unit"])
             out.insert(0, f"{name[shares[0][0]].capitalize()} is worth {gap} more than {name[other]}.")
         elif other:
             gap = value_text(top[other] - mine, details["values"][0]["unit"])
-            out.insert(0, f"{name[other].capitalize()} looks {gap[1:]} better, too close to matter here.")
+            out.insert(0, f"{name[other].capitalize()} looks {gap[1:]} better, "
+                       + ("too close to matter here." if close else "but it keeps to the balanced mix until it knows the players."))
     elif path == "self_play_mix":
         shares = mix_shares(details["distribution"])
         out.insert(0, ("Always " if len(shares) == 1 else "With this hand it ") + mix_text(shares, need)

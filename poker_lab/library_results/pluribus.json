@@ -25,12 +25,12 @@
    },
    "T10": {
     "decisions": 4471,
-    "fold": 0.6502,
+    "fold": 0.563,
     "call": 0.0,
-    "raise": 0.3498,
-    "same as Professionals": 0.783,
-    "same as Pluribus": 0.7845,
-    "same": 0.7833
+    "raise": 0.437,
+    "same as Professionals": 0.8875,
+    "same as Pluribus": 0.8956,
+    "same": 0.8888
    },
    "T11": {
     "decisions": 4471,
@@ -43,12 +43,12 @@
    },
    "T12": {
     "decisions": 4471,
-    "fold": 0.6502,
+    "fold": 0.563,
     "call": 0.0,
-    "raise": 0.3498,
-    "same as Professionals": 0.783,
-    "same as Pluribus": 0.7845,
-    "same": 0.7833
+    "raise": 0.437,
+    "same as Professionals": 0.8875,
+    "same as Pluribus": 0.8956,
+    "same": 0.8888
    }
   },
   "CO, first in": {
@@ -75,12 +75,12 @@
    },
    "T10": {
     "decisions": 6421,
-    "fold": 0.7617,
+    "fold": 0.6901,
     "call": 0.0,
-    "raise": 0.2383,
-    "same as Professionals": 0.8552,
-    "same as Pluribus": 0.8603,
-    "same": 0.8561
+    "raise": 0.3099,
+    "same as Professionals": 0.9183,
+    "same as Pluribus": 0.9488,
+    "same": 0.9234
    },
    "T11": {
     "decisions": 6421,
@@ -93,12 +93,12 @@
    },
    "T12": {
     "decisions": 6421,
-    "fold": 0.7617,
+    "fold": 0.6901,
     "call": 0.0,
-    "raise": 0.2383,
-    "same as Professionals": 0.8552,
-    "same as Pluribus": 0.8603,
-    "same": 0.8561
+    "raise": 0.3099,
+    "same as Professionals": 0.9183,
+    "same as Pluribus": 0.9488,
+    "same": 0.9234
    }
   },
   "HJ, first in": {
@@ -125,12 +125,12 @@
    },
    "T10": {
     "decisions": 8185,
-    "fold": 0.8082,
+    "fold": 0.7783,
     "call": 0.0,
-    "raise": 0.1918,
-    "same as Professionals": 0.8739,
-    "same as Pluribus": 0.8633,
-    "same": 0.8722
+    "raise": 0.2217,
+    "same as Professionals": 0.9266,
+    "same as Pluribus": 0.9376,
+    "same": 0.9284
    },
    "T11": {
     "decisions": 8185,
@@ -143,12 +143,12 @@
    },
    "T12": {
     "decisions": 8185,
-    "fold": 0.8082,
+    "fold": 0.7783,
     "call": 0.0,
-    "raise": 0.1918,
-    "same as Professionals": 0.8739,
-    "same as Pluribus": 0.8633,
-    "same": 0.8722
+    "raise": 0.2217,
+    "same as Professionals": 0.9266,
+    "same as Pluribus": 0.9376,
+    "same": 0.9284
    }
   },
   "SB, first in": {
@@ -175,12 +175,12 @@
    },
    "T10": {
     "decisions": 2538,
-    "fold": 0.3463,
-    "call": 0.4567,
-    "raise": 0.197,
-    "same as Professionals": 0.5,
-    "same as Pluribus": 0.5024,
-    "same": 0.5004
+    "fold": 0.4043,
+    "call": 0.3794,
+    "raise": 0.2163,
+    "same as Professionals": 0.5873,
+    "same as Pluribus": 0.5952,
+    "same": 0.5887
    },
    "T11": {
     "decisions": 2538,
@@ -193,12 +193,12 @@
    },
    "T12": {
     "decisions": 2538,
-    "fold": 0.3463,
-    "call": 0.4567,
-    "raise": 0.197,
-    "same as Professionals": 0.5,
-    "same as Pluribus": 0.5024,
-    "same": 0.5004
+    "fold": 0.4043,
+    "call": 0.3794,
+    "raise": 0.2163,
+    "same as Professionals": 0.5873,
+    "same as Pluribus": 0.5952,
+    "same": 0.5887
    }
   },
   "UTG, first in": {
@@ -225,12 +225,12 @@
    },
    "T10": {
     "decisions": 10000,
-    "fold": 0.8614,
+    "fold": 0.8277,
     "call": 0.0,
-    "raise": 0.1386,
-    "same as Professionals": 0.8944,
-    "same as Pluribus": 0.9026,
-    "same": 0.8958
+    "raise": 0.1723,
+    "same as Professionals": 0.934,
+    "same as Pluribus": 0.9429,
+    "same": 0.9355
    },
    "T11": {
     "decisions": 10000,
@@ -243,12 +243,12 @@
    },
    "T12": {
     "decisions": 10000,
-    "fold": 0.8614,
+    "fold": 0.8277,
     "call": 0.0,
-    "raise": 0.1386,
-    "same as Professionals": 0.8944,
-    "same as Pluribus": 0.9026,
-    "same": 0.8958
+    "raise": 0.1723,
+    "same as Professionals": 0.934,
+    "same as Pluribus": 0.9429,
+    "same": 0.9355
    }
   },
   "all": {
@@ -275,12 +275,12 @@
    },
    "T10": {
     "decisions": 91356,
-    "fold": 0.5412,
-    "call": 0.2766,
-    "raise": 0.1822,
-    "same as Professionals": 0.7581,
-    "same as Pluribus": 0.7608,
-    "same": 0.7585
+    "fold": 0.5228,
+    "call": 0.2854,
+    "raise": 0.1918,
+    "same as Professionals": 0.8135,
+    "same as Pluribus": 0.8204,
+    "same": 0.8147
    },
    "T11": {
     "decisions": 91356,
@@ -293,12 +293,12 @@
    },
    "T12": {
     "decisions": 91356,
-    "fold": 0.5398,
-    "call": 0.2747,
-    "raise": 0.1854,
-    "same as Professionals": 0.7559,
-    "same as Pluribus": 0.7593,
-    "same": 0.7564
+    "fold": 0.5228,
+    "call": 0.2854,
+    "raise": 0.1918,
+    "same as Professionals": 0.8135,
+    "same as Pluribus": 0.8204,
+    "same": 0.8147
    }
   },
   "big blind, facing a raise": {
@@ -325,12 +325,12 @@
    },
    "T10": {
     "decisions": 6933,
-    "fold": 0.5422,
-    "call": 0.4044,
-    "raise": 0.0534,
-    "same as Professionals": 0.637,
-    "same as Pluribus": 0.6589,
-    "same": 0.6407
+    "fold": 0.4727,
+    "call": 0.4529,
+    "raise": 0.0744,
+    "same as Professionals": 0.7603,
+    "same as Pluribus": 0.7792,
+    "same": 0.7635
    },
    "T11": {
     "decisions": 6933,
@@ -343,12 +343,12 @@
    },
    "T12": {
     "decisions": 6933,
-    "fold": 0.5422,
-    "call": 0.4043,
-    "raise": 0.0535,
-    "same as Professionals": 0.6372,
-    "same as Pluribus": 0.6589,
-    "same": 0.6408
+    "fold": 0.4727,
+    "call": 0.4529,
+    "raise": 0.0744,
+    "same as Professionals": 0.7603,
+    "same as Pluribus": 0.7792,
+    "same": 0.7635
    }
   },
   "facing a re-raise": {
@@ -375,12 +375,12 @@
    },
    "T10": {
     "decisions": 4920,
-    "fold": 0.7685,
-    "call": 0.1512,
-    "raise": 0.0803,
-    "same as Professionals": 0.7764,
-    "same as Pluribus": 0.8145,
-    "same": 0.7829
+    "fold": 0.7661,
+    "call": 0.1372,
+    "raise": 0.0967,
+    "same as Professionals": 0.7995,
+    "same as Pluribus": 0.8157,
+    "same": 0.8022
    },
    "T11": {
     "decisions": 4920,
@@ -393,12 +393,12 @@
    },
    "T12": {
     "decisions": 4920,
-    "fold": 0.7569,
-    "call": 0.1429,
-    "raise": 0.1002,
-    "same as Professionals": 0.7656,
-    "same as Pluribus": 0.8026,
-    "same": 0.772
+    "fold": 0.7661,
+    "call": 0.1372,
+    "raise": 0.0967,
+    "same as Professionals": 0.7995,
+    "same as Pluribus": 0.8157,
+    "same": 0.8022
    }
   },
   "flop, facing a bet": {
@@ -425,12 +425,12 @@
    },
    "T10": {
     "decisions": 3817,
-    "fold": 0.4056,
-    "call": 0.4291,
-    "raise": 0.1653,
-    "same as Professionals": 0.624,
-    "same as Pluribus": 0.643,
-    "same": 0.6269
+    "fold": 0.4485,
+    "call": 0.4517,
+    "raise": 0.0998,
+    "same as Professionals": 0.7508,
+    "same as Pluribus": 0.7547,
+    "same": 0.7514
    },
    "T11": {
     "decisions": 3817,
@@ -443,12 +443,12 @@
    },
    "T12": {
     "decisions": 3817,
-    "fold": 0.3956,
-    "call": 0.426,
-    "raise": 0.1784,
-    "same as Professionals": 0.6144,
-    "same as Pluribus": 0.6379,
-    "same": 0.618
+    "fold": 0.4485,
+    "call": 0.4517,
+    "raise": 0.0998,
+    "same as Professionals": 0.7508,
+    "same as Pluribus": 0.7547,
+    "same": 0.7514
    }
   },
   "flop, no bet yet": {
@@ -476,11 +476,11 @@
    "T10": {
     "decisions": 10260,
     "fold": 0.0,
-    "call": 0.6865,
-    "raise": 0.3135,
-    "same as Professionals": 0.6707,
-    "same as Pluribus": 0.6344,
-    "same": 0.6646
+    "call": 0.7345,
+    "raise": 0.2655,
+    "same as Professionals": 0.7271,
+    "same as Pluribus": 0.7057,
+    "same": 0.7235
    },
    "T11": {
     "decisions": 10260,
@@ -494,11 +494,11 @@
    "T12": {
     "decisions": 10260,
     "fold": 0.0,
-    "call": 0.6809,
-    "raise": 0.3191,
-    "same as Professionals": 0.6649,
-    "same as Pluribus": 0.6321,
-    "same": 0.6594
+    "call": 0.7345,
+    "raise": 0.2655,
+    "same as Professionals": 0.7271,
+    "same as Pluribus": 0.7057,
+    "same": 0.7235
    }
   },
   "others, facing a raise": {
@@ -525,12 +525,12 @@
    },
    "T10": {
     "decisions": 17437,
-    "fold": 0.8223,
-    "call": 0.126,
-    "raise": 0.0517,
-    "same as Professionals": 0.8406,
-    "same as Pluribus": 0.8463,
-    "same": 0.8416
+    "fold": 0.8019,
+    "call": 0.1372,
+    "raise": 0.061,
+    "same as Professionals": 0.8663,
+    "same as Pluribus": 0.8779,
+    "same": 0.8683
    },
    "T11": {
     "decisions": 17437,
@@ -543,12 +543,12 @@
    },
    "T12": {
     "decisions": 17437,
-    "fold": 0.8223,
-    "call": 0.1258,
-    "raise": 0.0518,
-    "same as Professionals": 0.8405,
-    "same as Pluribus": 0.8463,
-    "same": 0.8415
+    "fold": 0.8019,
+    "call": 0.1372,
+    "raise": 0.061,
+    "same as Professionals": 0.8663,
+    "same as Pluribus": 0.8779,
+    "same": 0.8683
    }
   },
   "postflop": {
@@ -575,12 +575,12 @@
    },
    "T10": {
     "decisions": 29656,
-    "fold": 0.1208,
-    "call": 0.6038,
-    "raise": 0.2754,
-    "same as Professionals": 0.6587,
-    "same as Pluribus": 0.6474,
-    "same": 0.6568
+    "fold": 0.1364,
+    "call": 0.624,
+    "raise": 0.2395,
+    "same as Professionals": 0.7175,
+    "same as Pluribus": 0.7068,
+    "same": 0.7158
    },
    "T11": {
     "decisions": 29656,
@@ -593,12 +593,12 @@
    },
    "T12": {
     "decisions": 29656,
-    "fold": 0.1185,
-    "call": 0.6001,
-    "raise": 0.2814,
-    "same as Professionals": 0.654,
-    "same as Pluribus": 0.6446,
-    "same": 0.6524
+    "fold": 0.1364,
+    "call": 0.624,
+    "raise": 0.2395,
+    "same as Professionals": 0.7175,
+    "same as Pluribus": 0.7068,
+    "same": 0.7158
    }
   },
   "postflop, facing a bet": {
@@ -625,12 +625,12 @@
    },
    "T10": {
     "decisions": 8195,
-    "fold": 0.4372,
-    "call": 0.4124,
-    "raise": 0.1503,
-    "same as Professionals": 0.6434,
-    "same as Pluribus": 0.6522,
-    "same": 0.6448
+    "fold": 0.4937,
+    "call": 0.3929,
+    "raise": 0.1134,
+    "same as Professionals": 0.7389,
+    "same as Pluribus": 0.7335,
+    "same": 0.738
    },
    "T11": {
     "decisions": 8195,
@@ -643,12 +643,12 @@
    },
    "T12": {
     "decisions": 8195,
-    "fold": 0.4287,
-    "call": 0.41,
-    "raise": 0.1613,
-    "same as Professionals": 0.6355,
-    "same as Pluribus": 0.6462,
-    "same": 0.6372
+    "fold": 0.4937,
+    "call": 0.3929,
+    "raise": 0.1134,
+    "same as Professionals": 0.7389,
+    "same as Pluribus": 0.7335,
+    "same": 0.738
    }
   },
   "preflop": {
@@ -675,12 +675,12 @@
    },
    "T10": {
     "decisions": 61700,
-    "fold": 0.7433,
-    "call": 0.1193,
-    "raise": 0.1374,
-    "same as Professionals": 0.806,
-    "same as Pluribus": 0.8144,
-    "same": 0.8074
+    "fold": 0.7085,
+    "call": 0.1226,
+    "raise": 0.1688,
+    "same as Professionals": 0.8598,
+    "same as Pluribus": 0.8742,
+    "same": 0.8622
    },
    "T11": {
     "decisions": 61700,
@@ -693,12 +693,12 @@
    },
    "T12": {
     "decisions": 61700,
-    "fold": 0.7424,
-    "call": 0.1183,
-    "raise": 0.1393,
-    "same as Professionals": 0.805,
-    "same as Pluribus": 0.8136,
-    "same": 0.8064
+    "fold": 0.7085,
+    "call": 0.1226,
+    "raise": 0.1688,
+    "same as Professionals": 0.8598,
+    "same as Pluribus": 0.8742,
+    "same": 0.8622
    }
   },
   "river, facing a bet": {
@@ -725,12 +725,12 @@
    },
    "T10": {
     "decisions": 1925,
-    "fold": 0.4868,
-    "call": 0.4052,
-    "raise": 0.1081,
-    "same as Professionals": 0.6789,
-    "same as Pluribus": 0.6447,
-    "same": 0.6732
+    "fold": 0.561,
+    "call": 0.3262,
+    "raise": 0.1127,
+    "same as Professionals": 0.7318,
+    "same as Pluribus": 0.6887,
+    "same": 0.7247
    },
    "T11": {
     "decisions": 1925,
@@ -743,12 +743,12 @@
    },
    "T12": {
     "decisions": 1925,
-    "fold": 0.4842,
-    "call": 0.4052,
-    "raise": 0.1106,
-    "same as Professionals": 0.6777,
-    "same as Pluribus": 0.6447,
-    "same": 0.6722
+    "fold": 0.561,
+    "call": 0.3262,
+    "raise": 0.1127,
+    "same as Professionals": 0.7318,
+    "same as Pluribus": 0.6887,
+    "same": 0.7247
    }
   },
   "river, no bet yet": {
@@ -776,11 +776,11 @@
    "T10": {
     "decisions": 4460,
     "fold": 0.0,
-    "call": 0.6249,
-    "raise": 0.3751,
-    "same as Professionals": 0.6782,
-    "same as Pluribus": 0.6801,
-    "same": 0.6785
+    "call": 0.6877,
+    "raise": 0.3123,
+    "same as Professionals": 0.7467,
+    "same as Pluribus": 0.7604,
+    "same": 0.7489
    },
    "T11": {
     "decisions": 4460,
@@ -794,11 +794,11 @@
    "T12": {
     "decisions": 4460,
     "fold": 0.0,
-    "call": 0.6204,
-    "raise": 0.3796,
-    "same as Professionals": 0.6771,
-    "same as Pluribus": 0.6773,
-    "same": 0.6771
+    "call": 0.6877,
+    "raise": 0.3123,
+    "same as Professionals": 0.7467,
+    "same as Pluribus": 0.7604,
+    "same": 0.7489
    }
   },
   "turn, facing a bet": {
@@ -825,12 +825,12 @@
    },
    "T10": {
     "decisions": 2453,
-    "fold": 0.4476,
-    "call": 0.3922,
-    "raise": 0.1602,
-    "same as Professionals": 0.646,
-    "same as Pluribus": 0.6716,
-    "same": 0.6502
+    "fold": 0.5112,
+    "call": 0.3539,
+    "raise": 0.1349,
+    "same as Professionals": 0.7257,
+    "same as Pluribus": 0.7377,
+    "same": 0.7277
    },
    "T11": {
     "decisions": 2453,
@@ -843,12 +843,12 @@
    },
    "T12": {
     "decisions": 2453,
-    "fold": 0.4366,
-    "call": 0.3889,
-    "raise": 0.1745,
-    "same as Professionals": 0.6357,
-    "same as Pluribus": 0.6593,
-    "same": 0.6396
+    "fold": 0.5112,
+    "call": 0.3539,
+    "raise": 0.1349,
+    "same as Professionals": 0.7257,
+    "same as Pluribus": 0.7377,
+    "same": 0.7277
    }
   },
   "turn, no bet yet": {
@@ -876,11 +876,11 @@
    "T10": {
     "decisions": 6741,
     "fold": 0.0,
-    "call": 0.6965,
-    "raise": 0.3035,
-    "same as Professionals": 0.6462,
-    "same as Pluribus": 0.6407,
-    "same": 0.6453
+    "call": 0.6947,
+    "raise": 0.3053,
+    "same as Professionals": 0.6577,
+    "same as Pluribus": 0.6416,
+    "same": 0.6551
    },
    "T11": {
     "decisions": 6741,
@@ -894,11 +894,11 @@
    "T12": {
     "decisions": 6741,
     "fold": 0.0,
-    "call": 0.6949,
-    "raise": 0.3051,
-    "same as Professionals": 0.6446,
-    "same as Pluribus": 0.6407,
-    "same": 0.644
+    "call": 0.6947,
+    "raise": 0.3053,
+    "same as Professionals": 0.6577,
+    "same as Pluribus": 0.6416,
+    "same": 0.6551
    }
   }
  }

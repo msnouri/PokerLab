@@ -39,8 +39,9 @@ Versions after 1.1 are proposed experiments. Their policy IDs are reserved for p
   fitness function, a held-out check and a robustness check on other fields.
   It found T07 ([runs](../poker_lab/tuning_results/README.md)).
 - **Policies that learned by playing.** T12 learned a balanced, mixed strategy
-  from self-play alone. T10 follows it and leaves it where a second network,
-  which learned what every action and raise size is worth, shows a clear gain
+  from self-play alone. T10 follows it among strangers. Against players it knows it
+  leaves it where a second network, which learned what every action and raise size
+  is worth, shows a clear gain
   ([how](../poker_lab/pokerlab/valuenet/README.md)). It reads each opponent's
   record, values prize money in sit and gos, coaches in the lab by default and
   prices the mistakes in the review window.
@@ -59,11 +60,11 @@ Versions after 1.1 are proposed experiments. Their policy IDs are reserved for p
    Pluribus) is the step that made research agents strong, and T10's values are
    what such a search needs at its leaves.
 2. **A player that is harder to beat.** `valuenet/respond.py` measures how much
-   a network trained only against T10 or T12 wins from it. The second training
-   brought that from 218 to 87 bb/100 heads-up and from 109 to 48 at a table of
-   six. More self-play and more bet sizes should shrink it further. Next to
-   strong players T10 still raises too often against a bet on the flop and the
-   turn, and it folds too many hands in the big blind.
+   a network trained only against T10 or T12 wins from it. The third training
+   brought that from 87 to 48 bb/100 with two players and from 48 to 17 at a
+   table of six. What is left is mostly in the game of two. More runs in the average,
+   larger networks and more bet sizes are the next things to try. Next to strong
+   players T10 still raises too often against a bet on the turn.
 3. **Ranges and records for people.** The range model and the network learned
    from this repository's bots and from self-play. The hands of Pluribus show
    how close they come to strong players, but there are too few of them to learn

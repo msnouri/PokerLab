@@ -16,3 +16,4 @@ upstream/
 # Half-way results of the self-play training, needed only to continue it.
 *_advantages.npz
 *_critic.npz
+/poker_lab/run*.npz

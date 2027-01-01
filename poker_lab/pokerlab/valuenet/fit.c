@@ -3,104 +3,30 @@
  * not ready and numpy does the work. Matrices are multiplied in 16-bit bfloat, sums are kept in
  * 32 bits and so are the weights. tests/test_valuenet.py compares both. */
 #include <math.h>
-#include <stdint.h>
-#include <string.h>
+#include "amx.h"
 
-#define MAXH 512                    /* widest layer */
-#define PAD(n, to) (((n) + (to) - 1) / (to) * (to))
-#define ALIGNED __attribute__((aligned(64)))
+#ifdef AMX
+#define N 256    /* decisions handled at a time, `BLOCK` in learner.py */
+#define SEEN 192 /* most public inputs that are stored with a spot */
 
-#if defined(__AMX_BF16__) && defined(__AVX512BF16__) && defined(__linux__)
-#include <immintrin.h>
-#include <sys/syscall.h>
-#include <unistd.h>
+typedef struct {
+    bf forward[MAXH * MAXH], back[MAXH * MAXH];
+} Packed;
 
-typedef uint16_t bf;
+/* What one thread works with. Big enough to be worth keeping from call to call. */
+typedef struct {
+    Packed p1, p2, p3, p4, own;
+    float full[MAXH * MAXH], x[N * MAXH], a1[N * MAXH], a2[N * MAXH], a3[N * MAXH], q[N * 32], e[N * 32], d1[N * MAXH],
+        d2[N * MAXH], d3[N * MAXH], g1[MAXH * MAXH], g2[MAXH * MAXH], g3[MAXH * MAXH], g4[MAXH * 32], go[64 * MAXH],
+        xo[N * 64], shared[N * MAXH], seen[SEEN * MAXH], wants[N * 32];
+    bf flat[MAXH * MAXH], turned[MAXH * MAXH], rows[N * MAXH], xr[N * MAXH], tx[N * MAXH], t1[N * MAXH], t2[N * MAXH],
+        t3[N * MAXH], blocks[N * MAXH], ro[N * 64], to[N * 64];
+    uint8_t oks[N * 32];
+} ALIGNED Room;
 
-/* Linux asks every process to request the matrix unit once. */
-int fit_ready(void) { return syscall(SYS_arch_prctl, 0x1023, 18) == 0; }
-
-static void tiles_on(void) {
-    struct { uint8_t palette, start, zero[14]; uint16_t bytes[16]; uint8_t rows[16]; } ALIGNED t;
-    memset(&t, 0, sizeof t);
-    t.palette = 1;
-    for (int k = 0; k < 8; k++) { t.bytes[k] = 64; t.rows[k] = 16; }
-    _tile_loadconfig(&t);
-}
-
-/* C = A B, or C += A B with `add`. A holds rows of bfloat pairs [m][k], B blocks of 16 columns with two rows
- * interleaved. */
-static void multiply(float *c, int ldc, const bf *a, const bf *b, int m, int n, int k, int add) {
-    for (int i = 0; i < m; i += 32) for (int j = 0; j < n; j += 32) {
-        int two_i = i + 16 < m, two_j = j + 16 < n;
-        if (add) {
-            _tile_loadd(0, c + (long)i * ldc + j, ldc * 4);
-            if (two_j) _tile_loadd(1, c + (long)i * ldc + j + 16, ldc * 4);
-            if (two_i) _tile_loadd(2, c + (long)(i + 16) * ldc + j, ldc * 4);
-            if (two_i && two_j) _tile_loadd(3, c + (long)(i + 16) * ldc + j + 16, ldc * 4);
-        } else { _tile_zero(0); _tile_zero(1); _tile_zero(2); _tile_zero(3); }
-        for (int p = 0; p < k; p += 32) {
-            _tile_loadd(4, a + (long)i * k + p, k * 2);
-            if (two_i) _tile_loadd(5, a + (long)(i + 16) * k + p, k * 2);
-            _tile_loadd(6, b + (long)j * k + p * 16, 64);
-            if (two_j) _tile_loadd(7, b + (long)(j + 16) * k + p * 16, 64);
-            _tile_dpbf16ps(0, 4, 6);
-            if (two_j) _tile_dpbf16ps(1, 4, 7);
-            if (two_i) _tile_dpbf16ps(2, 5, 6);
-            if (two_i && two_j) _tile_dpbf16ps(3, 5, 7);
-        }
-        _tile_stored(0, c + (long)i * ldc + j, ldc * 4);
-        if (two_j) _tile_stored(1, c + (long)i * ldc + j + 16, ldc * 4);
-        if (two_i) _tile_stored(2, c + (long)(i + 16) * ldc + j, ldc * 4);
-        if (two_i && two_j) _tile_stored(3, c + (long)(i + 16) * ldc + j + 16, ldc * 4);
-    }
-}
-
-/* rows of floats to rows of bfloat; `cols` is a multiple of 16 */
-static void to_rows(bf *to, const float *from, int rows, int cols) {
-    for (long k = 0; k < (long)rows * cols; k += 16)
-        _mm256_storeu_si256((__m256i *)(to + k), (__m256i)_mm512_cvtneps_pbh(_mm512_loadu_ps(from + k)));
-}
-
-static inline __m512i pair(const bf *r0, const bf *r1) {
-    return _mm512_or_si512(_mm512_cvtepu16_epi32(_mm256_loadu_si256((const __m256i *)r0)),
-                           _mm512_slli_epi32(_mm512_cvtepu16_epi32(_mm256_loadu_si256((const __m256i *)r1)), 16));
-}
-
-/* [k][n] rows to the form of B above */
-static void to_blocks(bf *to, const bf *from, int k, int n) {
-    for (int j = 0; j < n; j += 16) for (int p = 0; p < k; p += 2)
-        _mm512_storeu_si512(to + (long)j * k + p * 16, pair(from + (long)p * n + j, from + (long)(p + 1) * n + j));
-}
-
-/* [k][n] rows to the rows of the transposed matrix, [n][k] */
-static void turn(bf *to, const bf *from, int k, int n) {
-    for (int p = 0; p < k; p += 32) for (int j = 0; j < n; j += 16) {
-        __m512i r[16], t[16];
-        for (int q = 0; q < 16; q++) r[q] = pair(from + (long)(p + 2 * q) * n + j, from + (long)(p + 2 * q + 1) * n + j);
-        for (int q = 0; q < 16; q += 2) { t[q] = _mm512_unpacklo_epi32(r[q], r[q + 1]); t[q + 1] = _mm512_unpackhi_epi32(r[q], r[q + 1]); }
-        for (int q = 0; q < 16; q += 4) {
-            r[q] = _mm512_unpacklo_epi64(t[q], t[q + 2]); r[q + 1] = _mm512_unpackhi_epi64(t[q], t[q + 2]);
-            r[q + 2] = _mm512_unpacklo_epi64(t[q + 1], t[q + 3]); r[q + 3] = _mm512_unpackhi_epi64(t[q + 1], t[q + 3]);
-        }
-        for (int q = 0; q < 4; q++) {
-            t[q] = _mm512_shuffle_i32x4(r[q], r[q + 4], 0x88); t[q + 4] = _mm512_shuffle_i32x4(r[q], r[q + 4], 0xdd);
-            t[q + 8] = _mm512_shuffle_i32x4(r[q + 8], r[q + 12], 0x88); t[q + 12] = _mm512_shuffle_i32x4(r[q + 8], r[q + 12], 0xdd);
-        }
-        for (int q = 0; q < 8; q++) {
-            _mm512_storeu_si512(to + (long)(j + q) * k + p, _mm512_shuffle_i32x4(t[q], t[q + 8], 0x88));
-            _mm512_storeu_si512(to + (long)(j + q + 8) * k + p, _mm512_shuffle_i32x4(t[q], t[q + 8], 0xdd));
-        }
-    }
-}
-
-#define N 256                       /* decisions handled at a time, `BLOCK` in learner.py */
-
-typedef struct { bf forward[MAXH * MAXH], back[MAXH * MAXH]; } Packed;
-
-static void pack(Packed *to, const float *w, int rows, int cols, int krows, int kcols) {
-    static __thread float full[MAXH * MAXH] ALIGNED;
-    static __thread bf flat[MAXH * MAXH] ALIGNED, turned[MAXH * MAXH] ALIGNED;
+static void pack(Room *room, Packed *to, const float *w, int rows, int cols, int krows, int kcols) {
+    float *full = room->full;
+    bf *flat = room->flat, *turned = room->turned;
     memset(full, 0, sizeof(float) * krows * kcols);
     for (int r = 0; r < rows; r++) memcpy(full + (long)r * kcols, w + (long)r * cols, cols * sizeof(float));
     to_rows(flat, full, krows, kcols);
@@ -113,98 +39,237 @@ static void rectify(float *a, const float *bias, int rows, int cols, int used) {
     __m512 zero = _mm512_setzero_ps();
     float b[MAXH] ALIGNED = {0};
     memcpy(b, bias, used * sizeof(float));
-    for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c += 16)
-        _mm512_storeu_ps(a + (long)r * cols + c, _mm512_max_ps(zero, _mm512_add_ps(_mm512_loadu_ps(a + (long)r * cols + c), _mm512_loadu_ps(b + c))));
+    for (int r = 0; r < rows; r++)
+        for (int c = 0; c < cols; c += 16)
+            _mm512_storeu_ps(a + (long)r * cols + c,
+                             _mm512_max_ps(zero, _mm512_add_ps(_mm512_loadu_ps(a + (long)r * cols + c),
+                                                               _mm512_loadu_ps(b + c))));
 }
 
 static void gate(float *d, const float *a, long count) {
     __m512 zero = _mm512_setzero_ps();
     for (long k = 0; k < count; k += 16)
-        _mm512_storeu_ps(d + k, _mm512_maskz_loadu_ps(_mm512_cmp_ps_mask(_mm512_loadu_ps(a + k), zero, _CMP_GT_OQ), d + k));
+        _mm512_storeu_ps(d + k,
+                         _mm512_maskz_loadu_ps(_mm512_cmp_ps_mask(_mm512_loadu_ps(a + k), zero, _CMP_GT_OQ), d + k));
+}
+
+/* Where the labelled decisions are: one row of inputs, starting hand, legal actions and labels for each, or spots with
+ * `take` hands each, N hands to a block, as `Spots` in learner.py stores them. All hands of a spot share the public
+ * inputs, which are the `count` that `seen` names, and the legal actions. */
+#define OWN 180 /* the first of the 44 that depend on the cards */
+#define OWNS 44
+enum { ADVANTAGES, MIX, WORTH }; /* what is fitted to spots */
+static const int MIXED[6] = {0, 1, 3, 5, 7, 8};
+typedef struct {
+    const uint16_t *x;
+    const uint8_t *cls, *legal;
+    const float *y;
+    const uint8_t *blocks;
+    long stride;
+    const int *seen;
+    int count, take, what;
+} Store;
+
+/* Half-precision numbers to floats. `to` has room for the next multiple of 16. */
+static void widen(float *to, const uint16_t *from, int count) {
+    int c = 0;
+    for (; c + 16 <= count; c += 16)
+        _mm512_storeu_ps(to + c, _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)(from + c))));
+    for (; c < count; c++) to[c] = _cvtsh_ss(from[c]);
+}
+
+/* Starting hands, legal actions and labels of a block of spots in the form that rows have. Returns where its public
+ * inputs are, and those of the hands in `own`. */
+static const uint16_t *open_block(const Store *s, long at, const uint16_t **own, const uint8_t **cls, uint8_t *ok,
+                                  float *want, int acts) {
+    int spots = N / s->take;
+    const uint8_t *p = s->blocks + at * s->stride;
+    const uint16_t *pub = (const uint16_t *)p, *mask = pub + (long)spots * s->count, *mine = mask + spots,
+                   *y = mine + (long)N * OWNS, *often = y + N * 6, *worth = often + N * 6;
+    memset(ok, 0, (size_t)N * acts);
+    memset(want, 0, sizeof(float) * N * acts);
+    *own = mine;
+    *cls = (const uint8_t *)(worth + N);
+    for (int r = 0; r < N; r++) {
+        int m = mask[r / s->take];
+        if (s->what == WORTH) {
+            if (m >> 2 & 1) {
+                ok[r * acts + 2] = 1;
+                want[r * acts + 2] = _cvtsh_ss(worth[r]);
+            }
+        } else
+            for (int a = 0; a < 6; a++)
+                if (m >> MIXED[a] & 1) {
+                    ok[r * acts + MIXED[a]] = 1;
+                    want[r * acts + MIXED[a]] = _cvtsh_ss((s->what == MIX ? often : y)[r * 6 + a]);
+                }
+    }
+    return pub;
 }
 
 /* Adds the gradients of `n` decisions to `g`, a flat vector in the order w1 wc b1 w2 b2 w3 b3 w4 b4 like `w`.
- * They lie in blocks of N neighbours that begin at `starts`. `total` is the size of the whole batch. Returns the
- * summed loss. */
-static double gradients(const float *w, const int *dims, const uint16_t *xs, const uint8_t *cls, const uint8_t *legal,
-                        const float *y, const long *starts, int n, int total, int mix, float *g) {
-    static __thread Packed p1, p2, p3, p4;
-    static __thread float x[N * MAXH] ALIGNED, a1[N * MAXH] ALIGNED, a2[N * MAXH] ALIGNED, a3[N * MAXH] ALIGNED, q[N * 32] ALIGNED,
-        e[N * 32] ALIGNED, d1[N * MAXH] ALIGNED, d2[N * MAXH] ALIGNED, d3[N * MAXH] ALIGNED;
-    static __thread float g1[MAXH * MAXH] ALIGNED, g2[MAXH * MAXH] ALIGNED, g3[MAXH * MAXH] ALIGNED, g4[MAXH * 32] ALIGNED;
-    static __thread bf rows[N * MAXH] ALIGNED, xr[N * MAXH] ALIGNED, tx[N * MAXH] ALIGNED, t1[N * MAXH] ALIGNED, t2[N * MAXH] ALIGNED,
-        t3[N * MAXH] ALIGNED, blocks[N * MAXH] ALIGNED;
-    int d = dims[0], classes = dims[1], h1 = dims[2], h2 = dims[3], h3 = dims[4], acts = dims[5], kd = PAD(d, 32);
-    const float *w1 = w, *wc = w1 + (long)d * h1, *b1 = wc + (long)classes * h1, *w2 = b1 + h1, *b2 = w2 + (long)h1 * h2,
-                *w3 = b2 + h2, *b3 = w3 + (long)h2 * h3, *w4 = b3 + h3, *b4 = w4 + (long)h3 * acts;
-    float *gw1 = g, *gc = gw1 + (long)d * h1, *gb1 = gc + (long)classes * h1, *gw2 = gb1 + h1, *gb2 = gw2 + (long)h1 * h2,
-          *gw3 = gb2 + h2, *gb3 = gw3 + (long)h2 * h3, *gw4 = gb3 + h3, *gb4 = gw4 + (long)h3 * acts;
+ * They lie in blocks of N neighbours that begin at `starts`, or are the blocks of spots with these numbers. `total` is
+ * the size of the whole batch. Returns the summed loss. */
+static double gradients(Room *k, const float *w, const int *dims, const Store *store, const long *starts, int n,
+                        int total, int mix, float *g) {
+    float *x = k->x, *a1 = k->a1, *a2 = k->a2, *a3 = k->a3, *q = k->q, *e = k->e, *d1 = k->d1, *d2 = k->d2, *d3 = k->d3,
+          *g1 = k->g1, *g2 = k->g2, *g3 = k->g3, *g4 = k->g4, *go = k->go, *xo = k->xo, *shared = k->shared,
+          *seen = k->seen, *wants = k->wants;
+    bf *rows = k->rows, *xr = k->xr, *tx = k->tx, *t1 = k->t1, *t2 = k->t2, *t3 = k->t3, *blocks = k->blocks,
+       *ro = k->ro, *to = k->to;
+    Packed *p1 = &k->p1, *p2 = &k->p2, *p3 = &k->p3, *p4 = &k->p4, *po = &k->own;
+    uint8_t *oks = k->oks;
+    int d = dims[0], classes = dims[1], h1 = dims[2], h2 = dims[3], h3 = dims[4], acts = dims[5], take = store->take,
+        spots = take ? PAD(N / take, 32) : N,
+        kd = PAD(take ? store->count : d, 32); /* `spots` may have empty rows at the end */
+    const float *w1 = w, *wc = w1 + (long)d * h1, *b1 = wc + (long)classes * h1, *w2 = b1 + h1,
+                *b2 = w2 + (long)h1 * h2, *w3 = b2 + h2, *b3 = w3 + (long)h2 * h3, *w4 = b3 + h3,
+                *b4 = w4 + (long)h3 * acts;
+    float *gw1 = g, *gc = gw1 + (long)d * h1, *gb1 = gc + (long)classes * h1, *gw2 = gb1 + h1,
+          *gb2 = gw2 + (long)h1 * h2, *gw3 = gb2 + h2, *gb3 = gw3 + (long)h2 * h3, *gw4 = gb3 + h3,
+          *gb4 = gw4 + (long)h3 * acts;
     tiles_on();
-    pack(&p1, w1, d, h1, kd, h1); pack(&p2, w2, h1, h2, h1, h2); pack(&p3, w3, h2, h3, h2, h3); pack(&p4, w4, h3, acts, h3, 32);
-    memset(g1, 0, sizeof(float) * kd * h1); memset(g2, 0, sizeof(float) * h1 * h2); memset(g3, 0, sizeof(float) * h2 * h3);
+    if (take) {
+        for (int c = 0; c < store->count; c++)
+            memcpy(seen + (long)c * h1, w1 + (long)store->seen[c] * h1, h1 * sizeof(float));
+        pack(k, p1, seen, store->count, h1, kd, h1);
+        pack(k, po, w1 + (long)OWN * h1, OWNS, h1, 64, h1);
+        memset(go, 0, sizeof(float) * 64 * h1);
+        memset(xo, 0, sizeof(float) * N * 64);
+    } else pack(k, p1, w1, d, h1, kd, h1);
+    pack(k, p2, w2, h1, h2, h1, h2);
+    pack(k, p3, w3, h2, h3, h2, h3);
+    pack(k, p4, w4, h3, acts, h3, 32);
+    memset(g1, 0, sizeof(float) * kd * h1);
+    memset(g2, 0, sizeof(float) * h1 * h2);
+    memset(g3, 0, sizeof(float) * h2 * h3);
     memset(g4, 0, sizeof(float) * h3 * 32);
     double loss = 0;
     for (int block = 0; block * N < n; block++) {
         int m = n - block * N < N ? n - block * N : N;
         long at = starts[block];
-        memset(x, 0, sizeof(float) * N * kd);
-        for (int r = 0; r < m; r++) {
-            const uint16_t *from = xs + (at + r) * d;
-            int c = 0;
-            for (; c + 16 <= d; c += 16) _mm512_storeu_ps(x + (long)r * kd + c, _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)(from + c))));
-            for (; c < d; c++) x[(long)r * kd + c] = _cvtsh_ss(from[c]);
+        const uint8_t *hands, *legal;
+        const float *labels;
+        memset(x, 0, sizeof(float) * spots * kd);
+        if (take) {
+            const uint16_t *own, *pub = open_block(store, at, &own, &hands, oks, wants, acts);
+            legal = oks;
+            labels = wants;
+            for (int r = 0; r < N / take; r++) widen(x + (long)r * kd, pub + (long)r * store->count, store->count);
+            for (int r = 0; r < N; r++) widen(xo + r * 64, own + r * OWNS, OWNS);
+            to_rows(xr, x, spots, kd);
+            to_rows(ro, xo, N, 64);
+            multiply(shared, h1, xr, p1->forward, spots, h1, kd, 0);
+            for (int r = 0; r < N; r++) {
+                const float *restrict c = wc + (long)hands[r] * h1, *restrict all = shared + (long)(r / take) * h1;
+                float *restrict out = a1 + (long)r * h1;
+                for (int k = 0; k < h1; k++) out[k] = c[k] + all[k];
+            }
+            multiply(a1, h1, ro, po->forward, N, h1, 64, 1);
+        } else {
+            hands = store->cls + at;
+            legal = store->legal + at * acts;
+            labels = store->y + at * acts;
+            for (int r = 0; r < m; r++) widen(x + (long)r * kd, store->x + (at + r) * d, d);
+            to_rows(xr, x, N, kd);
+            for (int r = 0; r < N; r++)
+                if (r < m) memcpy(a1 + (long)r * h1, wc + (long)hands[r] * h1, h1 * sizeof(float));
+                else memset(a1 + (long)r * h1, 0, h1 * sizeof(float));
+            multiply(a1, h1, xr, p1->forward, N, h1, kd, 1);
         }
-        to_rows(xr, x, N, kd);
-        for (int r = 0; r < N; r++) if (r < m) memcpy(a1 + (long)r * h1, wc + (long)cls[at + r] * h1, h1 * sizeof(float)); else memset(a1 + (long)r * h1, 0, h1 * sizeof(float));
-        multiply(a1, h1, xr, p1.forward, N, h1, kd, 1);
         rectify(a1, b1, N, h1, h1);
-        to_rows(rows, a1, N, h1); turn(t1, rows, N, h1);
-        multiply(a2, h2, rows, p2.forward, N, h2, h1, 0); rectify(a2, b2, N, h2, h2);
-        to_rows(rows, a2, N, h2); turn(t2, rows, N, h2);
-        multiply(a3, h3, rows, p3.forward, N, h3, h2, 0); rectify(a3, b3, N, h3, h3);
-        to_rows(rows, a3, N, h3); turn(t3, rows, N, h3);
-        multiply(q, 32, rows, p4.forward, N, 32, h3, 0);
-        memset(e, 0, sizeof e);
+        to_rows(rows, a1, N, h1);
+        turn(t1, rows, N, h1);
+        multiply(a2, h2, rows, p2->forward, N, h2, h1, 0);
+        rectify(a2, b2, N, h2, h2);
+        to_rows(rows, a2, N, h2);
+        turn(t2, rows, N, h2);
+        multiply(a3, h3, rows, p3->forward, N, h3, h2, 0);
+        rectify(a3, b3, N, h3, h3);
+        to_rows(rows, a3, N, h3);
+        turn(t3, rows, N, h3);
+        multiply(q, 32, rows, p4->forward, N, 32, h3, 0);
+        memset(e, 0, sizeof(float) * N * 32);
         for (int r = 0; r < m; r++) {
-            const uint8_t *ok = legal + (at + r) * acts;
-            const float *want = y + (at + r) * acts;
+            const uint8_t *ok = legal + r * acts;
+            const float *want = labels + r * acts;
             float *out = q + r * 32, *err = e + r * 32;
             for (int a = 0; a < acts; a++) out[a] += b4[a];
             if (mix) {
                 float top = -1e30f, sum = 0, p[32];
-                for (int a = 0; a < acts; a++) if (ok[a] && out[a] > top) top = out[a];
-                for (int a = 0; a < acts; a++) { p[a] = ok[a] ? expf(out[a] - top) : 0; sum += p[a]; }
+                for (int a = 0; a < acts; a++)
+                    if (ok[a] && out[a] > top) top = out[a];
+                for (int a = 0; a < acts; a++) {
+                    p[a] = ok[a] ? expf(out[a] - top) : 0;
+                    sum += p[a];
+                }
                 for (int a = 0; a < acts; a++) {
                     p[a] /= sum;
                     if (want[a] > 0) loss -= want[a] * logf(p[a] + 1e-9f);
                     err[a] = (p[a] - want[a]) / total;
                 }
-            } else for (int a = 0; a < acts; a++) if (ok[a]) {
-                float off = out[a] - want[a];
-                loss += off * off;
-                err[a] = off * 2 / total;
-            }
+            } else
+                for (int a = 0; a < acts; a++)
+                    if (ok[a]) {
+                        float off = out[a] - want[a];
+                        loss += off * off;
+                        err[a] = off * 2 / total;
+                    }
         }
-        to_rows(rows, e, N, 32); multiply(d3, h3, rows, p4.back, N, h3, 32, 0); gate(d3, a3, (long)N * h3);
-        to_blocks(blocks, rows, N, 32); multiply(g4, 32, t3, blocks, h3, 32, N, 1);
-        to_rows(rows, d3, N, h3); multiply(d2, h2, rows, p3.back, N, h2, h3, 0); gate(d2, a2, (long)N * h2);
-        to_blocks(blocks, rows, N, h3); multiply(g3, h3, t2, blocks, h2, h3, N, 1);
-        to_rows(rows, d2, N, h2); multiply(d1, h1, rows, p2.back, N, h1, h2, 0); gate(d1, a1, (long)N * h1);
-        to_blocks(blocks, rows, N, h2); multiply(g2, h2, t1, blocks, h1, h2, N, 1);
-        to_rows(rows, d1, N, h1); turn(tx, xr, N, kd); to_blocks(blocks, rows, N, h1); multiply(g1, h1, tx, blocks, kd, h1, N, 1);
+        to_rows(rows, e, N, 32);
+        multiply(d3, h3, rows, p4->back, N, h3, 32, 0);
+        gate(d3, a3, (long)N * h3);
+        to_blocks(blocks, rows, N, 32);
+        multiply(g4, 32, t3, blocks, h3, 32, N, 1);
+        to_rows(rows, d3, N, h3);
+        multiply(d2, h2, rows, p3->back, N, h2, h3, 0);
+        gate(d2, a2, (long)N * h2);
+        to_blocks(blocks, rows, N, h3);
+        multiply(g3, h3, t2, blocks, h2, h3, N, 1);
+        to_rows(rows, d2, N, h2);
+        multiply(d1, h1, rows, p2->back, N, h1, h2, 0);
+        gate(d1, a1, (long)N * h1);
+        to_blocks(blocks, rows, N, h2);
+        multiply(g2, h2, t1, blocks, h1, h2, N, 1);
+        to_rows(rows, d1, N, h1);
+        if (take) { /* the public inputs of a spot get what all of its hands say */
+            turn(to, ro, N, 64);
+            to_blocks(blocks, rows, N, h1);
+            multiply(go, h1, to, blocks, 64, h1, N, 1);
+            memset(shared, 0, sizeof(float) * spots * h1);
+            for (int r = 0; r < N; r++) {
+                const float *restrict from = d1 + (long)r * h1;
+                float *restrict all = shared + (long)(r / take) * h1;
+                for (int k = 0; k < h1; k++) all[k] += from[k];
+            }
+            to_rows(rows, shared, spots, h1);
+        }
+        turn(tx, xr, spots, kd);
+        to_blocks(blocks, rows, spots, h1);
+        multiply(g1, h1, tx, blocks, kd, h1, spots, 1);
         for (int r = 0; r < m; r++) {
-            float *c = gc + (long)cls[at + r] * h1, *from = d1 + (long)r * h1;
-            for (int k = 0; k < h1; k++) { c[k] += from[k]; gb1[k] += from[k]; }
+            float *c = gc + (long)hands[r] * h1, *from = d1 + (long)r * h1;
+            for (int k = 0; k < h1; k++) {
+                c[k] += from[k];
+                gb1[k] += from[k];
+            }
             for (int k = 0; k < h2; k++) gb2[k] += d2[(long)r * h2 + k];
             for (int k = 0; k < h3; k++) gb3[k] += d3[(long)r * h3 + k];
             for (int k = 0; k < acts; k++) gb4[k] += e[r * 32 + k];
         }
     }
     _tile_release();
-    for (long k = 0; k < (long)d * h1; k++) gw1[k] += g1[k];
+    if (take) {
+        for (int k = 0; k < store->count; k++)
+            for (int j = 0; j < h1; j++) gw1[(long)store->seen[k] * h1 + j] += g1[(long)k * h1 + j];
+        for (int k = 0; k < OWNS; k++)
+            for (int j = 0; j < h1; j++) gw1[(long)(OWN + k) * h1 + j] += go[k * h1 + j];
+    } else
+        for (long k = 0; k < (long)d * h1; k++) gw1[k] += g1[k];
     for (long k = 0; k < (long)h1 * h2; k++) gw2[k] += g2[k];
     for (long k = 0; k < (long)h2 * h3; k++) gw3[k] += g3[k];
-    for (int r = 0; r < h3; r++) for (int a = 0; a < acts; a++) gw4[(long)r * acts + a] += g4[(long)r * 32 + a];
+    for (int r = 0; r < h3; r++)
+        for (int a = 0; a < acts; a++) gw4[(long)r * acts + a] += g4[(long)r * 32 + a];
     return loss;
 }
 
@@ -218,38 +283,49 @@ static double gradients(const float *w, const int *dims, const uint16_t *xs, con
 typedef struct {
     float *w, *m, *v, *average, *g[THREADS];
     const int *dims;
-    const uint16_t *x;
-    const uint8_t *cls, *legal;
-    const float *y;
+    const Store *store;
     const long *at;
     long count, done;
     int steps, batch, mix, threads;
     double lr, most, rate, loss[THREADS], norm[THREADS];
     atomic_int waiting, turn;
 } Job;
-typedef struct { Job *job; int id; } Worker;
+typedef struct {
+    Job *job;
+    int id;
+    Room *room;
+} Worker;
 
 /* Everybody waits here for the others. Waiting is short, so it does not go through the kernel at first. */
 static void meet(Job *j) {
     int turn = atomic_load(&j->turn);
-    if (atomic_fetch_add(&j->waiting, 1) == j->threads - 1) { atomic_store(&j->waiting, 0); atomic_fetch_add(&j->turn, 1); return; }
-    for (long spins = 0; atomic_load(&j->turn) == turn; spins++) if (spins < 20000) _mm_pause(); else sched_yield();
+    if (atomic_fetch_add(&j->waiting, 1) == j->threads - 1) {
+        atomic_store(&j->waiting, 0);
+        atomic_fetch_add(&j->turn, 1);
+        return;
+    }
+    for (long spins = 0; atomic_load(&j->turn) == turn; spins++)
+        if (spins < 20000) _mm_pause();
+        else sched_yield();
 }
 
 static void *work(void *arg) {
     Worker *me = arg;
     Job *j = me->job;
-    int id = me->id, blocks = (j->batch + N - 1) / N, first = blocks * id / j->threads, end = blocks * (id + 1) / j->threads,
-        rows = (end * N < j->batch ? end * N : j->batch) - first * N;
+    int id = me->id, blocks = (j->batch + N - 1) / N, first = blocks * id / j->threads,
+        end = blocks * (id + 1) / j->threads, rows = (end * N < j->batch ? end * N : j->batch) - first * N;
     long from = j->count * id / j->threads, to = j->count * (id + 1) / j->threads;
     for (int step = 0; step < j->steps; step++) {
         memset(j->g[id], 0, sizeof(float) * j->count);
-        j->loss[id] += gradients(j->w, j->dims, j->x, j->cls, j->legal, j->y, j->at + (long)step * blocks + first, rows,
-                                 j->batch, j->mix, j->g[id]);
+        j->loss[id] += gradients(me->room, j->w, j->dims, j->store, j->at + (long)step * blocks + first, rows, j->batch,
+                                 j->mix, j->g[id]);
         meet(j);
         double norm = 0;
         float *restrict g = j->g[0];
-        for (int t = 1; t < j->threads; t++) { const float *restrict other = j->g[t]; for (long k = from; k < to; k++) g[k] += other[k]; }
+        for (int t = 1; t < j->threads; t++) {
+            const float *restrict other = j->g[t];
+            for (long k = from; k < to; k++) g[k] += other[k];
+        }
         for (long k = from; k < to; k++) norm += (double)g[k] * g[k];
         j->norm[id] = norm;
         meet(j);
@@ -275,22 +351,63 @@ static void *work(void *arg) {
 
 /* `steps` steps of Adam. `at` holds where the blocks of each batch begin, step after step. Returns the summed
  * loss. */
-double fit_run(float *w, float *m, float *v, float *average, long count, const int *dims, const uint16_t *x,
-               const uint8_t *cls, const uint8_t *legal, const float *y, const long *at, int steps, int batch, double lr,
-               long done, double most, double rate, int mix, int threads) {
-    Job j = {.w = w, .m = m, .v = v, .average = average, .dims = dims, .x = x, .cls = cls, .legal = legal, .y = y, .at = at,
-             .count = count, .done = done, .steps = steps, .batch = batch, .mix = mix,
-             .threads = threads > THREADS ? THREADS : threads, .lr = lr, .most = most, .rate = rate};
+static double steps_of(float *w, float *m, float *v, float *average, long count, const int *dims, const Store *store,
+                       const long *at, int steps, int batch, double lr, long done, double most, double rate, int mix,
+                       int threads) {
+    Job j = {.w = w,
+             .m = m,
+             .v = v,
+             .average = average,
+             .dims = dims,
+             .store = store,
+             .at = at,
+             .count = count,
+             .done = done,
+             .steps = steps,
+             .batch = batch,
+             .mix = mix,
+             .threads = threads > THREADS ? THREADS : threads,
+             .lr = lr,
+             .most = most,
+             .rate = rate};
+    static pthread_mutex_t busy = PTHREAD_MUTEX_INITIALIZER;
+    static Room *rooms[THREADS];
     pthread_t thread[THREADS];
     Worker worker[THREADS];
     double loss = 0;
-    for (int t = 0; t < j.threads; t++) { j.g[t] = malloc(sizeof(float) * count); worker[t] = (Worker){&j, t}; }
+    pthread_mutex_lock(&busy);
+    for (int t = 0; t < j.threads; t++) {
+        if (!rooms[t] && posix_memalign((void **)&rooms[t], 64, sizeof *rooms[t])) abort();
+        j.g[t] = malloc(sizeof(float) * count);
+        worker[t] = (Worker){&j, t, rooms[t]};
+    }
     for (int t = 1; t < j.threads; t++) pthread_create(&thread[t], 0, work, &worker[t]);
     work(&worker[0]);
     for (int t = 1; t < j.threads; t++) pthread_join(thread[t], 0);
-    for (int t = 0; t < j.threads; t++) { loss += j.loss[t]; free(j.g[t]); }
+    for (int t = 0; t < j.threads; t++) {
+        loss += j.loss[t];
+        free(j.g[t]);
+    }
+    pthread_mutex_unlock(&busy);
     return loss;
 }
+
+double fit_run(float *w, float *m, float *v, float *average, long count, const int *dims, const uint16_t *x,
+               const uint8_t *cls, const uint8_t *legal, const float *y, const long *at, int steps, int batch,
+               double lr, long done, double most, double rate, int mix, int threads) {
+    Store s = {.x = x, .cls = cls, .legal = legal, .y = y};
+    return steps_of(w, m, v, average, count, dims, &s, at, steps, batch, lr, done, most, rate, mix, threads);
+}
+
+/* The same for spots: `what` is ADVANTAGES, MIX or WORTH. */
+double fit_spots(float *w, float *m, float *v, float *average, long count, const int *dims, const uint8_t *blocks,
+                 long stride, const int *seen, int publics, int take, int what, const long *at, int steps, int batch,
+                 double lr, long done, double most, double rate, int threads) {
+    Store s = {.blocks = blocks, .stride = stride, .seen = seen, .count = publics, .take = take, .what = what};
+    return steps_of(w, m, v, average, count, dims, &s, at, steps, batch, lr, done, most, rate, what == MIX, threads);
+}
+
+int fit_ready(void) { return amx_ready(); }
 #else
 int fit_ready(void) { return 0; }
 #endif

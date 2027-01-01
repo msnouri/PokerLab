@@ -59,36 +59,36 @@
     },
     "T10": {
       "tournaments": 2000,
-      "prize_share": 0.2247,
-      "ci95": 0.0121,
-      "in_the_money": 0.4295,
-      "wins": 0.248,
-      "average_hands": 64.8,
+      "prize_share": 0.2526,
+      "ci95": 0.0126,
+      "in_the_money": 0.466,
+      "wins": 0.2985,
+      "average_hands": 64.9,
       "capped": 0,
-      "paired_vs_S55": 0.0135,
+      "paired_vs_S55": 0.0414,
       "paired_ci95": 0.0165
     },
     "T11": {
       "tournaments": 2000,
-      "prize_share": 0.4453,
-      "ci95": 0.0131,
-      "in_the_money": 0.6925,
-      "wins": 0.6765,
-      "average_hands": 58.5,
+      "prize_share": 0.4485,
+      "ci95": 0.013,
+      "in_the_money": 0.699,
+      "wins": 0.6795,
+      "average_hands": 57.7,
       "capped": 0,
-      "paired_vs_S55": 0.2341,
+      "paired_vs_S55": 0.2372,
       "paired_ci95": 0.0173
     },
     "T12": {
       "tournaments": 2000,
-      "prize_share": 0.2221,
-      "ci95": 0.0121,
-      "in_the_money": 0.424,
-      "wins": 0.2455,
-      "average_hands": 64.0,
+      "prize_share": 0.2526,
+      "ci95": 0.0126,
+      "in_the_money": 0.466,
+      "wins": 0.2985,
+      "average_hands": 64.9,
       "capped": 0,
-      "paired_vs_S55": 0.0108,
-      "paired_ci95": 0.0164
+      "paired_vs_S55": 0.0414,
+      "paired_ci95": 0.0165
     }
   }
 }

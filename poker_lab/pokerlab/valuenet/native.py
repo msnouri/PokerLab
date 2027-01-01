@@ -22,7 +22,8 @@ from ..ranges import class_index, class_name
 from .features import effective
 from .net import FLOOR, MARGINS
 
-SOURCE, FITTER = Path(__file__).with_name('sim.c'), Path(__file__).with_name('fit.c')
+SOURCES = [Path(__file__).with_name(name) for name in ('ranges.c', 'sim.c', 'amx.h')]  # the first one includes the others
+FITTER = [Path(__file__).with_name(name) for name in ('fit.c', 'amx.h')]
 NACT, CASH, DENSE, VDENSE, NCLASS, NCNT = 9, 226, 242, 32, 169, 14
 SPEEDS = ('regular', 'turbo', 'hyper')
 PARAMS = ('open_fraction', 'late_bonus', 'value_equity', 'call_margin', 'bet_pot', 'bluff', 'semi_bluff', 'cbet',
@@ -32,8 +33,11 @@ READS = ('hands', 'vpip', 'pfr', 'three', 'three_opp', 'cbet', 'cbet_opp', 'fold
          'post_call', 'post_fold', 'saw_flop', 'wtsd')
 PARAM, POSITIONAL, MDF, COMBINED, NET = range(5)
 VALUES, ADVANTAGES, AVERAGE = range(3)
+VALUE = 2  # the label that says what a spot is worth, where there is one
+OWN = 180  # the first of the 44 inputs about the actor's own hand
+READ = {c for k in range(5) for c in range(64 + 22 * k, 72 + 22 * k)} | set(range(168, 180))  # inputs about habits of the others
 CARD = {c: i for i, c in enumerate(CARD_TEXT)}
-_LOCK = threading.Lock()
+_LOCK, _EQUITIES = threading.Lock(), threading.Lock()
 
 
 class Params(C.Structure):
@@ -48,7 +52,7 @@ class Obs(C.Structure):
 
 
 class Net(C.Structure):
-    _fields_ = [(k, C.c_int) for k in ('d', 'h1', 'h2', 'h3', 'fold')] + \
+    _fields_ = [(k, C.c_int) for k in ('d', 'h1', 'h2', 'h3', 'fold', 'parts')] + \
                [(k, C.POINTER(C.c_float)) for k in ('w1', 'wc', 'b1', 'w2', 'b2', 'w3', 'b3', 'w4', 'b4')]
 
 
@@ -67,7 +71,7 @@ class Config(C.Structure):
     _fields_ = [('max_session', C.c_int), ('max_warm', C.c_int)] + \
                [(k, C.c_double) for k in ('explore', 'hu_share', 'short_share', 'equal_share', 'tough_share',
                                           'soft_share', 'keep_preflop', 'anonymous', 'cut', 'odd')] + \
-               [('fixed_players', C.c_int), ('fixed_depth', C.c_int), ('limps', C.c_double)]
+               [('fixed_players', C.c_int), ('fixed_depth', C.c_int), ('limps', C.c_double), ('evenly', C.c_double)]
 
 
 def _is_x86():
@@ -78,18 +82,18 @@ def compiler():
     return os.environ.get('CC') or shutil.which('cc') or shutil.which('gcc') or shutil.which('clang')
 
 
-def build(source=SOURCE):
+def build(sources=SOURCES):
     cc = compiler()
     if not cc:
         raise RuntimeError('Training needs a C compiler (cc, gcc or clang).')
     flags = ['-O3', '-ffast-math', '-funroll-loops', '-shared', '-fPIC', '-pthread']
     if sys.platform != 'darwin':
         flags += ['-march=native', '-mprefer-vector-width=512'] if _is_x86() else ['-march=native']
-    key = hashlib.sha256(source.read_bytes() + ' '.join([cc] + flags).encode()).hexdigest()[:16]
-    target = Path(tempfile.gettempdir()) / f'pokerlab-{source.stem}-{key}.so'
+    key = hashlib.sha256(b''.join(s.read_bytes() for s in sources) + ' '.join([cc] + flags).encode()).hexdigest()[:16]
+    target = Path(tempfile.gettempdir()) / f'pokerlab-{sources[0].stem}-{key}.so'
     if not target.exists():
         partial = target.with_suffix(f'.{os.getpid()}')
-        subprocess.run([cc, *flags, str(source), '-o', str(partial), '-lm'], check=True)
+        subprocess.run([cc, *flags, str(sources[0]), '-o', str(partial), '-lm'], check=True)
         partial.replace(target)
     return target
 
@@ -104,7 +108,7 @@ def _load():
     from ..library.positional import ordering
     native = C.CDLL(str(build()))
     native.api_eval.restype = C.c_uint32
-    native.api_generate.restype = native.api_boards.restype = C.c_long
+    native.api_generate.restype = native.api_ranges.restype = native.api_boards.restype = C.c_long
     native.api_sng_play.restype = native.api_sng_generate.restype = C.c_long
     native.api_table_value.restype = C.c_double
     table, rank = preflop_table(), ordering()
@@ -115,6 +119,7 @@ def _load():
     playable = {'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', 'AKs', 'AKo', 'AQs', 'AQo'}
     premium = np.array([k in playable for k in names], dtype=np.uint8)
     native.init_tables(_ptr(eq), _ptr(top), _ptr(order), _ptr(premium))
+    native.api_sort_hands()
     return native
 
 
@@ -128,7 +133,7 @@ def fitter():
     native = C.CDLL(str(build(FITTER)))
     if not native.fit_ready():
         return None
-    native.fit_run.restype = C.c_double
+    native.fit_run.restype = native.fit_spots.restype = C.c_double
     return native
 
 
@@ -139,6 +144,15 @@ def fit(flat, moments, average, sizes, store, labels, at, batch, lr, done, most,
     return fitter().fit_run(_ptr(flat), _ptr(moments[0]), _ptr(moments[1]), _ptr(average), C.c_long(len(flat)), dims,
                             _ptr(store.x), _ptr(store.cls), _ptr(store.legal), _ptr(labels), _ptr(at), len(at), batch,
                             C.c_double(lr), C.c_long(done), C.c_double(most), C.c_double(rate), int(mix), threads)
+
+
+def fit_spots(flat, moments, average, sizes, width, store, what, at, batch, lr, done, most, rate, threads=2):
+    """The same for a store of whole spots, where `what` is 0 for advantages, 1 for the mix and 2 for values."""
+    dims, at = (C.c_int * 6)(width, NCLASS, *sizes, NACT), np.ascontiguousarray(at, dtype=np.int64)
+    return fitter().fit_spots(_ptr(flat), _ptr(moments[0]), _ptr(moments[1]), _ptr(average), C.c_long(len(flat)), dims,
+                              _ptr(store.data), C.c_long(store.data.itemsize), _ptr(store.public), len(store.public),
+                              store.take, what, _ptr(at), len(at), batch, C.c_double(lr), C.c_long(done),
+                              C.c_double(most), C.c_double(rate), threads)
 
 
 @lru_cache(maxsize=1)
@@ -168,6 +182,31 @@ def strength_tables(workers=2, runouts=200):
     return kept
 
 
+def class_equities():
+    """How often each starting hand beats each other one all-in before the flop. Takes a few seconds, then stays in
+    the cache folder."""
+    with _EQUITIES:  # C keeps a pointer to the table, so only one may ever be made
+        return _class_equities()
+
+
+@lru_cache(maxsize=1)
+def _class_equities(workers=2, boards=20_000):
+    from concurrent.futures import ThreadPoolExecutor
+    path = Path(tempfile.gettempdir()) / f'pokerlab-equities-{boards}.npy'
+    if path.exists():
+        table = np.load(path)
+    else:
+        table = np.zeros((NCLASS, NCLASS), dtype=np.float32)
+        with ThreadPoolExecutor(workers) as pool:
+            list(pool.map(lambda k: lib().api_class_equities(k, k + 1, boards, C.c_uint64(9), _ptr(table)), range(NCLASS)))
+        table = (table + 1 - table.T) / 2  # both ways round are estimates of the same
+        partial = path.with_suffix(f'.{os.getpid()}.npy')
+        np.save(partial, table)
+        partial.replace(path)
+    lib().api_use_class_equities(_ptr(table))
+    return table
+
+
 def policy(strategy):
     """The native twin of a parameter-based strategy, or of T02, T03 and T04 (without T01's jam spots)."""
     kinds = {'': PARAM, 'PositionalOpen': POSITIONAL, 'MdfGeometric': MDF, 'TheoryBaseline': COMBINED}
@@ -187,18 +226,21 @@ def net_policy(net, soft=False, base=None, margins=MARGINS, critic=None):
                C.pointer(critic.struct) if critic else None, C.pointer(base.struct) if base else None)
 
 
-def learning_policy(net, critic=None, heat=.05):
-    """A player whose network holds advantages. An action that is worse by `heat` pots is taken a third as often.
+def learning_policy(net, critic=None, heat=.05, habit=None, free=False):
+    """A player whose network holds advantages. An action that is worse by `heat` pots is taken a third as often. With
+    `free` it may take every action of the menu.
 
     `critic` is a second network that says what a spot is worth to this player. Training uses it as a shortcut.
+    With the network of an average player as `habit` it starts from that mix instead of an even one.
     """
-    return Pol(NET, Params(), C.pointer(net.struct), 0, ADVANTAGES, 0., 0., 0., C.pointer(critic.struct) if critic else None,
-               None, heat)
+    return Pol(NET, Params(), C.pointer(net.struct), int(free), ADVANTAGES, 0., 0., 0.,
+               C.pointer(critic.struct) if critic else None, C.pointer(habit.struct) if habit else None, heat)
 
 
-def average_policy(net, floor=FLOOR):
-    """A player whose network holds the logarithms of its action frequencies, such as T12."""
-    return Pol(NET, Params(), C.pointer(net.struct), 0, AVERAGE, floor)
+def average_policy(net, floor=FLOOR, critic=None):
+    """A player whose network holds the logarithms of its action frequencies, such as T12. `critic` says what spots are
+    worth to it."""
+    return Pol(NET, Params(), C.pointer(net.struct), 0, AVERAGE, floor, 0., 0., C.pointer(critic.struct) if critic else None)
 
 
 def array(policies):
@@ -206,15 +248,19 @@ def array(policies):
 
 
 class NativeNet:
-    """Weights kept alive in Python with a C view of them."""
+    """Weights kept alive in Python with a C view of them. They are those of one network, or of several for different
+    spots (`net.part_of`) if the arrays have another axis in front."""
 
     def __init__(self, weights, fold=False):
         self.weights = {k: np.array(v, dtype=np.float32, order='C') for k, v in weights.items()}
-        w = self.weights
-        self.struct = Net(*w['w1'].shape, w['w2'].shape[1], w['w3'].shape[1], int(fold),
-                          *(w[k].ctypes.data_as(C.POINTER(C.c_float))
-                            for k in ('w1', 'wc', 'b1', 'w2', 'b2', 'w3', 'b3', 'w4', 'b4')))
-        self.struct.weights = w  # policies point at the struct, so the arrays live as long as they do
+        each = self.weights if self.weights['w1'].ndim == 3 else {k: v[None] for k, v in self.weights.items()}
+        count = len(each['w1'])
+        nets = (Net * count)(*(Net(*w['w1'].shape, w['w2'].shape[1], w['w3'].shape[1], int(fold), count,
+                                   *(w[k].ctypes.data_as(C.POINTER(C.c_float))
+                                     for k in ('w1', 'wc', 'b1', 'w2', 'b2', 'w3', 'b3', 'w4', 'b4')))
+                               for w in ({k: v[s] for k, v in each.items()} for s in range(count))))
+        self.struct = nets[0]
+        self.struct.weights = self.weights, nets  # policies point at the struct, so the arrays live as long as they do
 
 
 class NativeTable:
@@ -256,6 +302,24 @@ def generate(hero, pool, league, config, seed, count):
     made = lib().api_generate(C.byref(hero), pool, len(pool), league, len(league) if league is not None else 0,
                               C.byref(config), C.c_uint64(seed), C.c_long(count), _ptr(xs), _ptr(classes),
                               _ptr(masks), _ptr(labels), _ptr(info))
+    return xs[:made].view(np.float16), classes[:made], masks[:made], labels[:made], info[:made]
+
+
+def ranges(player, config, seed, count, take=16, rival=None):
+    """The same for one player in all seats, or with copies of `rival` in the others, from whole ranges of hands
+    (ranges.c). `take` hands are kept of every spot.
+    Labels are what each action is worth compared with folding. Besides come the frequencies of the player's actions and,
+    where the smallest raise would be among them, what the spot is worth to the player."""
+    class_equities()
+    xs = np.zeros((count, CASH), dtype=np.uint16)
+    classes = np.zeros(count, dtype=np.uint8)
+    masks = np.zeros(count, dtype=np.uint16)
+    labels = np.zeros((count, NACT), dtype=np.float32)
+    info = np.zeros((count, 2 + NACT), dtype=np.float32)
+    made = lib().api_ranges(C.byref(player), C.byref(rival) if rival else None, C.byref(config), C.c_uint64(seed),
+                            C.c_long(count), take, _ptr(xs), _ptr(classes), _ptr(masks), _ptr(labels), _ptr(info))
+    if made < 0:
+        raise MemoryError('ranges.c could not start')
     return xs[:made].view(np.float16), classes[:made], masks[:made], labels[:made], info[:made]
 
 

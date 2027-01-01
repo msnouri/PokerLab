@@ -1432,8 +1432,8 @@ class LabWindow(QMainWindow):
         self.grid.set_heat(estimate["grid"], self.advice["facts"]["hand"] if self.advice else None)
         acted = "no actions yet, so any two cards" if not estimate["actions"] else \
             f"{estimate['actions']} action{'s' if estimate['actions'] > 1 else ''} read"
-        self.range_note.setText(f"Keeps {estimate['width']:.0%} of hands · {acted} · your equity against it "
-                                f"{estimate['equity']:.0%}<br>Click {name} again or press Esc for your own range.")
+        self.range_note.setText(f"Keeps {estimate['width']:.0%} of hands · {acted} · your equity {estimate['equity']:.0%}"
+                                f"<br>Click {name} again or press Esc for your own range.")
         if estimate["top"]:
             self.range_note.setToolTip("Likeliest: " + " ".join(estimate["top"]))
 

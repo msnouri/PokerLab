@@ -1,10 +1,13 @@
+import contextlib
 import gc
+import io
 import json
 import random
 import tempfile
 import unittest
 from collections import deque
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -16,7 +19,7 @@ from pokerlab.strategies import baseline_strategies, selectable_strategies
 from pokerlab.tournament import icm
 from pokerlab.valuenet import features as F
 from pokerlab.valuenet import native
-from pokerlab.valuenet.net import DEEP, HERE, MARGINS, near_best, network, room
+from pokerlab.valuenet.net import DEEP, HERE, MARGINS, MIXED, near_best, network, room
 
 REGISTRY = {s.id: s for s in selectable_strategies()}
 COMBOS = np.array([6 if len(class_name(c)) == 2 else 4 if class_name(c)[2] == 's' else 12 for c in range(169)]) / 1326
@@ -71,29 +74,33 @@ class ValueNetworkTests(unittest.TestCase):
                 best = max(r['value'] for r in rows)
                 slack = 0 if soft else room(best, (o.pot + o.to_call) / o.big_blind, 0) + 1e-6
                 self.assertTrue(all(r['value'] >= best - slack for r in rows if r['probability'] > 0))
-                self.assertEqual(learned.action_loss(o, action, amount, soft), 0)
+                if learned.share_of(rows, action, amount) >= .1:
+                    self.assertEqual(learned.action_loss(o, action, amount, soft), 0)
                 for r in rows:
                     self.assertGreaterEqual(learned.action_loss(o, r['action'], r['raise_to'] or 0, soft), 0)
 
-    def test_t10_follows_the_balanced_player_unless_the_values_object(self):
+    def test_t10_follows_the_balanced_player_until_it_knows_the_others(self):
         values = np.array([[0., .1, -9., .2, -9., .12, -9., -9., -9.]])
         mix = np.array([[.5, .3, 0., .2, 0., 0., 0., 0., 0.]])
-        strange, known = MARGINS
-        self.assertAlmostEqual(room(2., 1., 0.), 3 * strange)
+        most, known = MARGINS
         self.assertAlmostEqual(room(2., 1., 1.), 3 * known)
-        self.assertAlmostEqual(room(-1., 1., .5), (strange + known) / 2)
-        np.testing.assert_allclose(near_best(values, mix, 1.), mix)
-        np.testing.assert_allclose(near_best(values, mix, .3), [[0., .6, 0., .4, 0., 0., 0., 0., 0.]])
-        np.testing.assert_allclose(near_best(values, mix[:, ::-1], 0.), np.eye(9)[[3]])  # nothing left of the mix
+        self.assertAlmostEqual(room(-1., 1., .5), 2 * known)
+        self.assertAlmostEqual(room(2., 1., 0.), 3 * most)
+        pot = .12 / known - .2  # the best action may be ahead by .12 and no more
+        np.testing.assert_allclose(near_best(values, mix, pot, 1.), [[0., .6, 0., .4, 0., 0., 0., 0., 0.]])
+        np.testing.assert_allclose(near_best(values, mix, pot, .5), mix)
+        np.testing.assert_allclose(near_best(values, mix[:, ::-1], 0., 1.), np.eye(9)[[3]])  # nothing left of the mix
         o = opening(2)
-        legal, q, p, _ = learned.preflop_choices(o)
-        balanced = learned.preflop_mix(o)
-        same = np.abs(p - balanced).max(1) < 1e-9
-        self.assertGreater(COMBOS[same].sum(), .5)
-        best = q.max(1)
-        kept = np.where(balanced > 0, q, np.inf).min(1) >= best - room(best, (o.pot + o.to_call) / o.big_blind, 0)
-        np.testing.assert_array_equal(same[kept], True)
-        self.assertEqual({k for k in range(9) if p[:, k].any()} - set(legal), set())
+        for reads, seen in (((), 0), ((75, 60, 2, 1, 60, 1, 12, 20, 80, 2, 80, 4, 60, 30), .75)):
+            met = observation(o.__dict__, reads=(reads,) * 6 if reads else ())
+            legal, q, p, _ = learned.preflop_choices(met)
+            self.assertAlmostEqual(F.familiarity(F.features(met)[0]), seen)
+            balanced, best = learned.preflop_mix(met), q.max(1)
+            same = np.abs(p - balanced).max(1) < 1e-9
+            kept = np.where(balanced > 0, q, np.inf).min(1) >= best - room(best, (o.pot + o.to_call) / o.big_blind, seen)
+            np.testing.assert_array_equal(same[kept], True)
+            self.assertGreater(COMBOS[same].sum(), .5 if seen else .95)
+            self.assertEqual({k for k in range(9) if p[:, k].any()} - set(legal), set())
 
     def test_t10_and_t12_do_not_go_all_in_for_many_times_the_pot(self):
         seen = set()
@@ -192,7 +199,7 @@ class ValueNetworkTests(unittest.TestCase):
         for name, inputs in (('weights.npz', F.CASH), ('exploiter.npz', F.CASH), ('balanced.npz', F.CASH),
                              ('tournament.npz', F.DENSE), ('exploiter_prizes.npz', F.DENSE), ('balanced_prizes.npz', F.DENSE)):
             net = network(name)
-            self.assertLess(Path(HERE, name).stat().st_size, 600_000)
+            self.assertLess(Path(HERE, name).stat().st_size, 2_500_000)
             self.assertGreater(net.meta['states'], 1_000_000)
             self.assertEqual(net.inputs, inputs)
 
@@ -407,20 +414,92 @@ class NativeSimulatorTests(unittest.TestCase):
             self.assertEqual(F.limps_in(o), seat == 5)
 
     def test_all_labels_of_a_run_are_kept_and_later_rounds_drawn_more_often(self):
-        from pokerlab.valuenet.learner import BLOCK, SIZES, History, Learner, init
-        rng, n = np.random.default_rng(8), 1024
-        history = History(4, n, F.CASH)
+        from pokerlab.valuenet.learner import BLOCK, SIZES, Learner, Spots, init
+        rng, n, take = np.random.default_rng(8), 1000, 4
+        store = Spots(4 * n, take, F.CASH)
         for r in range(4):
-            x = np.full((n, F.CASH), r, dtype=np.float16)
-            history.add(x, np.arange(n) % 169, np.full(n, 0b100011, dtype=np.uint16), np.full((n, 9), r), np.full((n, 9), 9 - r), rng)
-        learner = Learner(init(SIZES, rng), history, rng, fold=True, mix=True, labels='often', power=1)
-        x, cls, legal, y = learner.batch(1000)
-        self.assertEqual((len(x), sorted(set(legal.sum(1)))), (1000, [3.]))
-        np.testing.assert_array_equal(x[:, 0], 9 - y[:, 0])
-        self.assertGreater(len(set(cls[:BLOCK].tolist())), 100)  # neighbours are not from the same few hands
+            x = np.full((n, F.CASH), r + .5, dtype=np.float16)
+            x[:, list(native.READ)], x[:, 224:] = 0, 0  # they are not kept
+            x[:, 0], x[:, 185] = np.arange(n) // take, np.arange(n) % take  # the spot and the hand
+            mask = np.where(np.arange(n) < n // 2, 0b100111, 0b100011).astype(np.uint16)  # the third bit: the worth is known
+            store.add(x, np.arange(n) % 169, mask, np.full((n, 9), r), np.full((n, 9), 9 - r), rng)
+        self.assertEqual(store.count, 4 * n // BLOCK)  # what is left of a round goes into the blocks of the next one
+        learner = Learner(init(SIZES, rng), store, rng, labels='often', power=1)
+        x, cls, legal, y = learner.batch(1024)
+        self.assertEqual((len(x), sorted(set(legal.sum(1)))), (1024, [3.]))
+        x2, _, legal2, y2 = store.rows(np.arange(store.count), 'worth')
+        self.assertAlmostEqual(legal2[:, native.VALUE].mean(), .5, delta=.05)  # only where somebody knows
+        np.testing.assert_array_equal(y2[:, native.VALUE], (x2[:, 1] - .5) * legal2[:, native.VALUE])
+        np.testing.assert_array_equal(x[:, 1] - .5, 9 - y[:, 0])
+        np.testing.assert_array_equal(x[:, 0].reshape(-1, take), x[::take, :1].repeat(take, 1))  # hands of a spot stay together
+        np.testing.assert_array_equal(x[:, 185].reshape(-1, take), np.tile(np.arange(take), (256, 1)))
+        self.assertGreater(len(set(x[:BLOCK, 0])), 50)  # but neighbouring spots are not from the same few hands
         for power in (1, 3):
-            rounds, share = history.starts(rng, 4000, 4 * BLOCK, power) // n, np.diff(np.arange(5.) ** (power + 1))
-            np.testing.assert_allclose([(rounds == r).mean() for r in range(4)], share / share.sum(), atol=.02)
+            at, share = store.starts(rng, 4000, 4 * BLOCK, power), np.diff(np.linspace(0, 1, 6) ** (power + 1))
+            np.testing.assert_allclose(np.histogram(at, 5, (0, store.count))[0] / at.size, share, atol=.02)
+        self.assertGreaterEqual(store.starts(rng, 100, BLOCK, recent=1).min(), 3 * n // BLOCK)
+        lead = store.starts(rng, 4000, BLOCK, 1, lead=.5, near=.05)
+        self.assertGreater((lead == store.count - 1).mean(), .5)
+
+    def test_whole_ranges_agree_with_single_hands(self):
+        """What an action is worth on average does not depend on how it is found out."""
+        w = network('balanced.npz').w
+        nothing = native.NativeNet({k: np.zeros_like(v) for k, v in w.items()}, fold=True)  # a critic that values no spot
+        me = native.learning_policy(native.NativeNet(w, fold=True), nothing, heat=.3)
+        for players in (2, 4):
+            cfg = native.Config(max_session=1, max_warm=0, explore=0., hu_share=1., short_share=0., equal_share=1., tough_share=1.,
+                                soft_share=0., keep_preflop=.3, anonymous=1., cut=1., odd=0., fixed_players=players, fixed_depth=60)
+            x, cls, mask, y, about = native.ranges(me, cfg, 3, 160_000, 16)
+            z = about[:, 2 + native.VALUE].copy()
+            about[:, 2 + native.VALUE] = 0
+            np.testing.assert_allclose(z, (about[:, 2:] * y).sum(1), atol=1e-3)  # a spot is worth what the mix of actions is
+            y = np.where(mask[:, None] >> np.arange(9) & 1, y - z[:, None], np.nan)
+            one = native.array([me])
+            x2, _, mask2, y2, about2 = native.generate(me, one, one, cfg, 4, 400_000)
+            y2 = np.where(mask2[:, None] >> np.arange(9) & 1, y2, np.nan)
+            y2[:, native.VALUE], y[:, native.VALUE] = np.nan, np.nan
+            for s in range(4):
+                here, there = about[:, 1] == s, about2[:, 1] == s
+                np.testing.assert_allclose(about[here, 2:].mean(0), about2[there, 2:].mean(0), atol=.02)
+                for a in (1, 3, 5, 7, 8):
+                    first, second = (v[~np.isnan(v)] for v in (y[here, a], y2[there, a]))
+                    if min(len(first), len(second)) > 4000:
+                        # 16 hands share their luck
+                        error = (first.std() ** 2 / len(first) * 16 + second.std() ** 2 / len(second)) ** .5
+                        self.assertLess(abs(first.mean() - second.mean()), 4 * error + .01, (players, s, a))
+
+    def test_self_play_goes_on_where_it_was_stopped(self):
+        from pokerlab.valuenet import selfplay
+        names = ('balanced.npz', 'balanced_advantages.npz', 'balanced_critic.npz')
+
+        def run(folder, stop=0):
+            count, real = [], selfplay.cosine
+
+            def cosine(*args):
+                count.append(1)
+                if len(count) == stop:
+                    raise KeyboardInterrupt
+                return real(*args)
+            argv = ('selfplay --rounds 60 --states 1024 --players 2 --depth 20 --check 1000 --batch 256 --recent 4000 --polish 20 '
+                    f'--know 0 --folder {folder}/state --out {folder}/balanced.npz').split()
+            with mock.patch('sys.argv', argv), mock.patch.object(selfplay, 'cosine', cosine), \
+                    mock.patch.object(selfplay, 'score', lambda *a: {}), \
+                    mock.patch.object(native, 'strength_tables', lambda *a: None), contextlib.redirect_stdout(io.StringIO()):
+                selfplay.main()
+        with tempfile.TemporaryDirectory() as once, tempfile.TemporaryDirectory() as twice:
+            run(once)
+            with self.assertRaises(KeyboardInterrupt):
+                run(twice, stop=56)  # it remembers every fiftieth round
+            self.assertTrue(Path(twice, 'state', 'state.npz').exists())
+            run(twice)
+            self.assertFalse(Path(twice, 'state').exists())
+            for name in names:
+                with np.load(f'{once}/{name}') as a, np.load(f'{twice}/{name}') as b:
+                    for k in set(a.files) - {'meta'}:
+                        np.testing.assert_allclose(a[k], b[k], atol=1e-3, err_msg=name)
+            first = network('balanced.npz').w['w1'].shape
+            with np.load(f'{once}/balanced.npz') as a:
+                self.assertEqual(a['w1'].shape[-2:], first[-2:])
 
     def test_strength_tables_agree_with_sampling(self):
         """Two flops and turns that differ only in the names of the suits share a row, which fits what sampling finds."""
@@ -444,13 +523,89 @@ class NativeSimulatorTests(unittest.TestCase):
             self.assertLess(gaps[:, :2].max(), 1e-4)
             self.assertLess(gaps[:, 2:].mean(), .03 if street == 3 else .01)
 
+    def test_players_mix_the_same_when_many_hands_are_looked_at_together(self):
+        """What ranges.c notes about T10 and T12 is what the networks say in Python."""
+        values, balanced = network('weights.npz'), network('balanced.npz')
+        mix = native.NativeNet(balanced.w, fold=True)
+        critic = native.NativeNet({k: np.zeros_like(v) for k, v in balanced.w.items()}, fold=True)
+        cfg = native.Config(max_session=1, max_warm=0, explore=0., hu_share=.3, short_share=.5, equal_share=1., tough_share=1.,
+                            soft_share=0., keep_preflop=.5, anonymous=1., cut=1., odd=.2)
+        t10 = native.net_policy(native.NativeNet(values.w), base=mix, critic=critic, margins=MARGINS[1:] * 2)
+        for name, player in (('T12', native.average_policy(mix, critic=critic)), ('T10', t10)):
+            x, cls, mask, _, about = native.ranges(player, cfg, 5, 8000, 4)
+            x, often = x.astype(np.float32), about[:, 2:].copy()
+            first = (x[:, 0] > 0) & (x[:, 30] > 0) & ~((x[:, 47] > 0) | (x[:, 4] > 0) | (x[:, 18] > 0) | (x[:, 19] > 0))
+            deep, expected = np.expm1(3 * x[:, 27]) > DEEP * 1.001, np.zeros((len(x), 9))
+            legal = mask[:, None] >> np.arange(9) & 1 > 0
+            legal[first, 1], legal[deep, 8] = False, False
+            for kind in np.unique(legal, axis=0):
+                rows = (legal == kind).all(1)
+                expected[rows] = balanced.mix(x[rows], cls[rows], np.flatnonzero(kind))
+                if name == 'T10':
+                    q = np.where(kind, values.values(x[rows], cls[rows]), -1e9)
+                    expected[rows] = near_best(q, expected[rows], np.exp(-1.5 * x[rows, 27:28]), 1.)
+            often[:, native.VALUE], expected[:, native.VALUE] = 0, 0  # the worth of the spot is noted there
+            gap = np.abs(often - expected).max(1)
+            self.assertGreater(len(gap), 7000)
+            self.assertLess(np.quantile(gap, .98), .05, name)  # rounding may tip an action over the edge of what is dropped
+
+    def test_fitting_whole_spots_in_c_agrees_with_numpy(self):
+        from pokerlab.valuenet import learner as train
+        if not native.fitter():
+            self.skipTest('no matrix unit')
+        rng, n = np.random.default_rng(4), 8192
+        for take, width in ((1, F.DENSE), (8, F.CASH), (16, F.CASH)):
+            x = (rng.random((n, width)) * (rng.random((n, width)) < .4)).astype(np.float16)
+            x[:, list(native.READ)], x[:, 224:226] = 0, 0
+            mask = (rng.integers(0, 512, n) & 0b110101100 | 0b11).astype(np.uint16)
+            store = train.Spots(n, take, width)
+            share = np.arange(n) // take * take  # hands of a spot share the public inputs and the actions
+            x[:, :native.OWN], x[:, 224:], mask = x[share][:, :native.OWN], x[share][:, 224:], mask[share]
+            often = rng.random((n, 9)) * (mask[:, None] >> np.arange(9) & 1) * np.isin(np.arange(9), MIXED)
+            store.add(x, rng.integers(0, 169, n).astype(np.uint8), mask, rng.normal(size=(n, 9)),
+                      often / often.sum(1, keepdims=True), rng)
+            for what in ('y', 'often', 'worth'):
+                start, moved = train.init(train.SIZES, rng, width), []
+                for fast in (True, False):
+                    one = train.Learner(start, store, np.random.default_rng(1), labels=what, power=1)
+                    if fast:
+                        one.fit(30, 1024, 1e-3)
+                    else:
+                        for _ in range(30):
+                            one.step(1024, 1e-3)
+                    moved.append(one.average)
+                gap, way = (np.concatenate([(a[k] - b[k]).ravel() for k in train.KEYS])
+                            for a, b in ((moved[0], moved[1]), (moved[1], start)))
+                self.assertLess(np.linalg.norm(gap), .2 * np.linalg.norm(way), (take, what))
+
+    def test_each_kind_of_spot_has_its_network(self):
+        """Python and C pick the same one of the eight."""
+        from pokerlab.valuenet.learner import PARTS, SIZES, init
+        from pokerlab.valuenet.net import Network, part_of
+        rng = np.random.default_rng(6)
+        w = init(SIZES, rng, F.CASH, parts=PARTS)
+        net, twin = Network(w, learned_fold=True), native.NativeNet(w, fold=True)
+        x = np.zeros((40, native.DENSE), dtype=np.float32)
+        x[:, 9:F.CASH] = rng.random((40, F.CASH - 9))
+        x[np.arange(40), np.arange(40) % 4] = 1  # the street
+        x[np.arange(40), 4 + np.arange(40) // 4 % 2 * 3] = 1  # two or five players
+        self.assertEqual(part_of(x, PARTS).tolist(), list(range(8)) * 5)
+        cls, q = rng.integers(0, 169, 40), np.zeros((40, native.NACT), dtype=np.float32)
+        for k in range(40):
+            native.lib().api_forward(native.C.byref(twin.struct), native._ptr(x[k]), int(cls[k]), native._ptr(q[k]))
+        np.testing.assert_allclose(q, net.values(x[:, :F.CASH], cls), atol=1e-4)
+        np.testing.assert_allclose(q[7], net.values(x[7, :F.CASH], cls[7]), atol=1e-4)
+        streets = [np.concatenate([np.roll(x[0, :4], k), x[0, 4:F.CASH]]) for k in range(4)]
+        self.assertGreater(np.ptp([net.values(row, 5)[3] for row in streets]), 1e-3)
+
     def test_fitting_in_c_agrees_with_numpy(self):
         from pokerlab.valuenet import learner as train
         if not native.fitter():
             self.skipTest('no matrix unit')
         rng = np.random.default_rng(4)
         x = (rng.random((8192, F.CASH)) * (rng.random((8192, F.CASH)) < .4)).astype(np.float16)
-        cls, mask, y = rng.integers(0, 169, 8192).astype(np.uint8), rng.integers(2, 512, 8192).astype(np.uint16) | 2, rng.random((8192, 9))
+        cls, mask = rng.integers(0, 169, 8192).astype(np.uint8), rng.integers(2, 512, 8192).astype(np.uint16) | 2
+        y = rng.random((8192, 9))
         start, results = train.init(train.SIZES, rng), []
         for fast in (True, False):
             one = train.Learner({k: v.copy() for k, v in start.items()}, 8192, np.random.default_rng(1), fold=True)
@@ -469,7 +624,7 @@ class NativeSimulatorTests(unittest.TestCase):
         field = native.array([player])
         cfg = native.Config(max_session=1, max_warm=0, explore=0., hu_share=1., short_share=0., equal_share=1.,
                             tough_share=1., soft_share=0., keep_preflop=1., anonymous=1., fixed_players=2, fixed_depth=50)
-        x, _, mask, y, info = native.generate(player, field, field, cfg, 3, 20_000)
+        x, _, mask, y, info = native.generate(player, field, field, cfg, 3, 30_000)
         self.assertEqual(set(mask[:-20].tolist()), {1 << 2})
         self.assertFalse(y[:, [0, 1, 3, 4, 5, 6, 7, 8]].any())
         first = np.abs(x[:, 22] - np.log1p(1.5) / 5) < .001  # the small blind before anyone has acted
@@ -485,10 +640,25 @@ class NativeSimulatorTests(unittest.TestCase):
         first = np.abs(x[:, 22] - np.log1p(1.5) / 5) < .001
         np.testing.assert_allclose((y[:, 1] * info[:, 0])[first], -.5, atol=1e-5)
 
+    def test_random_actions_do_not_favour_hands_that_end_soon(self):
+        """A critic learns the same about a first decision whether or not later ones may be random."""
+        player, seen = native.average_policy(native.NativeNet(network('balanced.npz').w, fold=True)), []
+        field = native.array([player])
+        for explore in (0., .6):
+            cfg = native.Config(max_session=1, max_warm=0, explore=explore, hu_share=1., short_share=0., equal_share=1.,
+                                tough_share=1., soft_share=0., keep_preflop=1., anonymous=1., fixed_players=2, fixed_depth=50)
+            x, _, mask, y, info = native.generate(player, field, field, cfg, 6, 250_000)
+            first = (mask > 0) & (np.abs(x[:, 22] - np.log1p(1.5) / 5) < .001)
+            won = y[first, native.VALUE] * info[first, 0]
+            seen.append((won.mean(), won.std() / len(won) ** .5))
+        (a, da), (b, db) = seen
+        self.assertLess(da, .08)
+        self.assertLess(abs(a - b), 4 * (da ** 2 + db ** 2) ** .5, seen)
+
     def test_a_network_learns_an_action_mix(self):
         from pokerlab.valuenet.learner import SIZES, Learner, init
         rng = np.random.default_rng(3)
-        learner = Learner(init(SIZES, rng), 20_000, rng, rate=.05, fold=True, mix=True)
+        learner = Learner(init(SIZES, rng), 20_000, rng, rate=.05, fold=True, labels='often')
         x = rng.random((20_000, F.CASH)).astype(np.float16)
         y = np.zeros((20_000, 9), dtype=np.float32)
         y[:, 0], y[:, 1], y[:, 5] = .2, .3 + .4 * (x[:, 0] > .5), .5 - .4 * (x[:, 0] > .5)
@@ -497,6 +667,53 @@ class NativeSimulatorTests(unittest.TestCase):
         from pokerlab.valuenet.net import Network
         p = Network(learner.average, learned_fold=True).mix(x[:2000].astype(np.float32), np.zeros(2000, dtype=int), (0, 1, 5))
         self.assertLess(np.abs(p - y[:2000]).mean(), .03)
+
+    def test_several_players_become_one_who_follows_each_of_them_equally_often(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from pokerlab.valuenet.learner import PARTS, init
+        from pokerlab.valuenet.net import Network
+        from pokerlab.valuenet.selfplay import together
+        rng, players = np.random.default_rng(1), []
+        for calls in (.2, .8):  # both never fold and raise otherwise, always by the pot
+            w = init((32, 32, 32), rng, parts=PARTS)
+            w['w4'][:], w['b4'][:] = 0, -20
+            w['b4'][:, 1], w['b4'][:, 5] = np.log(calls), np.log(1 - calls)
+            players.append(w)
+        who = Network(together(players, rng, ThreadPoolExecutor(2), rounds=4, states=8192, steps=600), learned_fold=True)
+        cfg = native.Config(max_session=1, max_warm=0, explore=0., hu_share=1., short_share=0., equal_share=1., tough_share=1.,
+                            soft_share=0., keep_preflop=1., anonymous=1., cut=1., odd=0., fixed_players=2, fixed_depth=200)
+        critic = native.NativeNet({k: np.zeros_like(v) for k, v in players[0].items()}, fold=True)
+        first = native.average_policy(native.NativeNet(players[0], fold=True), critic=critic)
+        x, cls, mask, _, _ = native.ranges(first, cfg, 2, 8192, 1)
+        raises, calls = x[:, 38] * 2 + x[:, 40] * 2, x[:, 39] * 2 + x[:, 41] * 2  # his own earlier actions in the hand
+        seen = {}
+        for r, c in ((0, 0), (0, 1), (1, 0)):
+            rows = (raises == r) & (calls == c) & (mask >> 5 & 1 == 1) & (x[:, :4].argmax(1) == (r + c > 0))
+            self.assertGreater(rows.sum(), 50)
+            seen[r, c] = who.mix(x[rows].astype(np.float32), cls[rows], (0, 1, 5))[:, 1].mean()
+        self.assertAlmostEqual(seen[0, 0], .5, delta=.1)
+        self.assertGreater(seen[0, 1], seen[1, 0] + .15)  # who called before is more likely to be the one who calls
+
+    def test_records_can_be_added_to_hands_that_were_played_among_strangers(self):
+        from pokerlab.valuenet.train import acquaint
+        record, rows, expected = (80, 30, 20, 4, 40, 9, 15, 20, 40, 30, 20, 25, 22, 9), [], []
+        for hand in range(40):
+            n = 2 + hand % 5
+            for raw in play_hand([REGISTRY['S55']] * n, [1500] * n, 20, 500 + hand, trace=True)['observations']:
+                o = observation(raw)
+                rows.append(F.features(observation(raw, reads=()))[0][:F.CASH])
+                expected.append(F.features(observation(raw, reads=(record,) * o.players))[0][:F.CASH])
+        x, known = np.array(rows, dtype=np.float16), np.array([F.read_features(record)], dtype=np.float16)
+        self.assertGreater(len(x), 100)
+        np.testing.assert_allclose(acquaint(x, [known] * 5, np.random.default_rng(1)), expected, atol=2e-3)
+        self.assertGreater(np.abs(x - np.array(expected)).max(), .1)
+
+    def test_a_trainee_learns_to_beat_a_player_who_acts_at_random(self):
+        from pokerlab.valuenet.respond import respond_whole
+        even = native.NativeNet({k: np.zeros_like(v) for k, v in network('balanced.npz').w.items()}, fold=True)
+        with mock.patch.object(native, 'strength_tables', lambda *a: None):  # they take minutes to compute
+            won, error = respond_whole(native.average_policy(even), 20, rounds=12, states=2048, deals=4000)
+        self.assertGreater(won, 50 + error)
 
     def test_one_round_of_training_already_beats_its_teacher(self):
         from concurrent.futures import ThreadPoolExecutor

@@ -15,18 +15,18 @@
     },
     {
       "path": "docs/media/agent-lab.gif",
-      "sha256": "47ff4c5b51465fdb1d88714dcdd5329948d1c0ada91b669223267f6bcadce7df",
-      "bytes": 2384989,
+      "sha256": "8bc54a11fd7830604c4db574f75ae5f534cfa64dd5d29dc0752a8152f548000b",
+      "bytes": 2448095,
       "duration_ms": 33750,
       "size": [
         1140,
         786
       ],
       "recorded_by": "scripts/record_agent_lab_demo.py",
-      "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+      "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
       "seeds": {
         "table": 102,
-        "showdown": 105,
+        "showdown": 143,
         "sit_and_go": 601,
         "review": 31
       }
@@ -153,8 +153,8 @@
   "stills": [
     {
       "path": "docs/media/agent-lab.png",
-      "sha256": "ca958467a0f79251a9e38c15dd31d5fbf0690d3ec9da69c98b20503c6ef8e2bf",
-      "bytes": 274990,
+      "sha256": "a469db3d79205bd368ff634f88ea1384a6ccbe7653ad8dcdcc71762075d2b837",
+      "bytes": 274411,
       "size": [
         1480,
         940
@@ -163,8 +163,8 @@
     },
     {
       "path": "docs/media/agent-lab-range.png",
-      "sha256": "a00990770ba7da2452be2cd673124be0d40f6335b59e1209b358df28371014da",
-      "bytes": 284436,
+      "sha256": "75ff8ea254589f75c3721db5034f5fe35a7c448ef1d4ce82fec12f516cf938e1",
+      "bytes": 282684,
       "size": [
         1480,
         940
@@ -183,8 +183,8 @@
     },
     {
       "path": "docs/media/agent-lab-sng.png",
-      "sha256": "932ce49e43fc5a98ddb5bee8d1c0ed62af2a562ddc370a322d7b7b60c5bdabee",
-      "bytes": 273883,
+      "sha256": "010a866c78434052a243e0740b245261cbc119f495d63bac1fac02f570e66fb7",
+      "bytes": 276846,
       "size": [
         1480,
         940
@@ -193,11 +193,11 @@
     },
     {
       "path": "docs/media/agent-lab-review.png",
-      "sha256": "a658011322fe3d6c1ea5d22ac609eb431178d878e93f0d2350e22c32689a2b67",
-      "bytes": 210600,
+      "sha256": "37153418d2d26ddadc5e5b8608b736357eb979eed3e132a1b5f5da0680c7a949",
+      "bytes": 216009,
       "size": [
         1380,
-        900
+        906
       ],
       "recorded_by": "scripts/record_agent_lab_demo.py"
     },
@@ -213,8 +213,8 @@
     },
     {
       "path": "docs/media/agent-lab-shortstack.png",
-      "sha256": "7c667f8d2e5c9da33fe17623063d03504855e141b33ad67aa97c4ca5c168371f",
-      "bytes": 235306,
+      "sha256": "0dcfc747181475a198a5804efdf7de7452abb4249bf0beb1703d1296b1c67596",
+      "bytes": 235449,
       "size": [
         1480,
         940

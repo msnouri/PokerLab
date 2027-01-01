@@ -26,7 +26,7 @@ import numpy as np
 
 from ..strategies import baseline_strategies
 from . import native, selfplay
-from .learner import HERE, Adam, Learner, cosine, load, save, widen
+from .learner import HERE, Adam, cosine, learner_of, load, save, widen
 from .selfplay import PAY
 from .train import Critic, critic_config, opponents
 
@@ -92,7 +92,7 @@ def main():
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--states', type=int, default=250_000, help='labelled decisions per round')
     parser.add_argument('--buffer', type=int, default=2_500_000, help='labelled decisions kept for fitting')
-    parser.add_argument('--batch', type=int, default=4096)
+    parser.add_argument('--batch', type=int, default=0, help='1024 for each of T10\'s networks and 4096 for T11 unless given')
     parser.add_argument('--reuse', type=float, default=4.)
     parser.add_argument('--lr', type=float, default=6e-4)
     parser.add_argument('--average', type=float, default=.002)
@@ -111,14 +111,15 @@ def main():
     args.out = args.out or str(HERE / ('exploiter_prizes.npz' if args.exploit else 'tournament.npz'))
     rng = np.random.default_rng(args.seed)
     w, _ = load(args.start or HERE / ('exploiter.npz' if args.exploit else 'weights.npz'))
-    if w['w1'].shape[0] < native.DENSE:
+    if w['w1'].shape[-2] < native.DENSE:
         w = widen(w)
-        w['w4'][:, 0], w['b4'][0] = 0, 0  # a cash network never learned a value for folding
-    learner = Learner(w, args.buffer, rng, args.average, fold=True)
+        w['w4'][..., 0], w['b4'][..., 0] = 0, 0  # a cash network never learned a value for folding
+    learner = learner_of(w, args.buffer, rng, args.average, fold=True)
+    args.batch = args.batch or (4096 if w['w1'].ndim == 2 else 1024)
     mix = native.NativeNet(load(args.balanced)[0], fold=True)  # T10 follows it where the values are close
     pool, league = native.array(opponents()), native.array([native.average_policy(mix)])
     field = native.array(list(pool) + list(league) * round(len(pool) / len(league)))
-    critic = None if args.exploit else Critic(args.critic, {k: v.copy() for k, v in w.items()}, mix, rng)
+    critic = None if args.exploit else Critic(args.critic, mix, rng, native.DENSE)
     threads, cfg = ThreadPoolExecutor(args.workers), config(args)
     table, table_w, log, start, states = None, None, [], time.time(), 0
     native.strength_tables(args.workers)
@@ -147,7 +148,7 @@ def main():
         learner.collect(threads, args.workers, lambda k, n: native.sng_generate(
             hero, pool, league, cfg, table, PAY, args.seed * 1_000_003 + r * 64 + k, n), count)
         states += count
-        loss = learner.fit(int(args.reuse * count / args.batch), args.batch, lr)
+        loss = learner.use(args.reuse * count, args.batch, lr)
         if critic and closing < 0:
             study(args.warm + r, args.states // 4, lr / 4)
         if (r + 1) % args.check == 0 or r + 1 in (args.rounds, args.rounds + args.closing) or note:

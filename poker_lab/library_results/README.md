@@ -41,9 +41,9 @@ deals. A fair share of the prize pool is 16.7 %.
 | T01 Nash jam/fold | 22.4 % ± 1.2 | +1.3 ± 0.7 points | 43.1 % | 24.4 % |
 | T05 S55 with range equity | 23.3 % ± 1.2 | +2.2 ± 1.2 points | 47.5 % | 22.4 % |
 | T06 ICM jam-or-fold | **33.2 % ± 1.3** | **+12.1 ± 1.5 points** | 57.3 % | 44.0 % |
-| T10 value network | **22.5 % ± 1.2** | +1.4 ± 1.7 points | 43.0 % | 24.8 % |
-| T11 trained against bots | **44.5 % ± 1.3** | **+23.4 ± 1.7 points** | 69.2 % | 67.7 % |
-| T12 balanced player | **22.2 % ± 1.2** | +1.1 ± 1.6 points | 42.4 % | 24.6 % |
+| T10 value network | **25.3 % ± 1.3** | **+4.1 ± 1.7 points** | 46.6 % | 29.8 % |
+| T11 trained against bots | **44.9 % ± 1.3** | **+23.7 ± 1.7 points** | 69.9 % | 68.0 % |
+| T12 balanced player | **25.3 % ± 1.3** | **+4.1 ± 1.7 points** | 46.6 % | 29.8 % |
 
 Tournaments lasted 67 hands on average and none hit the 400-hand cap.
 
@@ -63,9 +63,9 @@ python -m pokerlab.library.benchmark --deals 4000 --candidates T10,T11,T12 --out
 
 | Policy | 6-max, 100 bb | 6-max, 15 bb | Heads-up, 100 bb | Heads-up, 12 bb |
 |---|---|---|---|---|
-| T10 value network | −10.2 ± 19.7 | **+5.7 ± 5.7** | +18.0 ± 22.0 | **+21.3 ± 5.6** |
+| T10 value network | +2.2 ± 18.2 | +3.1 ± 4.8 | **+36.7 ± 22.6** | **+27.8 ± 5.5** |
 | T11 trained against bots | **+449.2 ± 62.0** | **+349.8 ± 10.5** | **+442.8 ± 34.4** | **+138.1 ± 5.1** |
-| T12 balanced player | −14.3 ± 20.1 | +5.0 ± 5.7 | +17.4 ± 22.5 | **+21.9 ± 5.6** |
+| T12 balanced player | +2.2 ± 18.2 | +3.1 ± 4.8 | **+36.7 ± 22.6** | **+27.8 ± 5.5** |
 
 The rest of this section comes from `python -m pokerlab.valuenet.evaluate`
 ([`value_network.json`](value_network.json)). Its hands are played in the
@@ -78,20 +78,30 @@ record of everybody. Only T10 and T11 use it. All results are in bb/100.
 | Player | bb/100 over the session | Hands 1 to 50 | Hands 251 to 300 |
 |---|---|---|---|
 | S55 | +40.7 ± 5.0 | +45.3 | +44.1 |
-| T10 without records | +42.6 ± 4.1 | +41.5 | +47.8 |
-| T10 | +116.1 ± 5.7 | +66.6 | +141.4 |
+| T10 without records | +53.5 ± 4.1 | +49.3 | +62.8 |
+| T10 | +137.9 ± 6.1 | +84.7 | +162.2 |
 | T11 | +635.8 ± 12.9 | +617.5 | +670.7 |
-| T12 | +39.3 ± 4.2 | +38.5 | +45.8 |
+| T12 | +53.5 ± 4.1 | +49.3 | +62.8 |
 
 **The same against five T12.**
 
 | Player | bb/100 over the session | Hands 1 to 50 | Hands 251 to 300 |
 |---|---|---|---|
-| S55 | −13.7 ± 4.8 | −14.6 | −17.3 |
-| T10 without records | +3.0 ± 4.5 | +5.8 | +6.0 |
-| T10 | +10.2 ± 4.5 | +7.6 | +19.3 |
-| T11 | −191.5 ± 10.4 | −269.8 | −168.2 |
-| T12 | −0.2 ± 4.6 | +3.0 | +3.5 |
+| S55 | −33.3 ± 4.8 | −34.8 | −37.2 |
+| T10 without records | +2.4 ± 4.3 | −4.7 | +9.5 |
+| T10 | +6.1 ± 4.3 | −1.2 | +16.2 |
+| T11 | −171.9 ± 10.0 | −183.0 | −149.7 |
+| T12 | +2.4 ± 4.3 | −4.7 | +9.5 |
+
+**The same against one T12.** Two players, 600 sessions.
+
+| Player | bb/100 over the session | Hands 1 to 50 | Hands 251 to 300 |
+|---|---|---|---|
+| S55 | −33.4 ± 5.0 | −36.8 | −27.3 |
+| T10 without records | −0.1 ± 6.4 | −0.6 | 0.0 |
+| T10 | +4.9 ± 6.3 | +8.3 | +0.1 |
+| T11 | −119.3 ± 8.2 | −106.9 | −126.7 |
+| T12 | −0.1 ± 6.4 | −0.6 | 0.0 |
 
 **Sit and gos.** 20,000 six-player turbo tournaments against random line-ups,
 with records. A fair share is 16.7 %.
@@ -99,22 +109,22 @@ with records. A fair share is 16.7 %.
 | Player | Share of the prize pool |
 |---|---|
 | S55 | 17.3 % ± 0.3 |
-| T10 without records | 20.8 % ± 0.4 |
-| T10 | 35.1 % ± 0.4 |
-| T11 | 46.3 % ± 0.4 |
-| T12 | 20.6 % ± 0.4 |
+| T10 without records | 24.3 % ± 0.4 |
+| T10 | 40.3 % ± 0.4 |
+| T11 | 46.6 % ± 0.4 |
+| T12 | 24.3 % ± 0.4 |
 
 **How beatable each policy is.** Two fresh networks train heads-up against one
 policy only and then play it on new deals. The table shows what the better of
 them wins in bb/100. These are lower bounds: a better learner could win more,
-and nothing wins anything from an equilibrium strategy in the long run.
+and nothing wins anything from an equilibrium strategy in the long run. T10 plays
+T12's mix among strangers, so the two share a row.
 
 | Policy | 100 bb | 12 bb |
 |---|---|---|
 | S55 | 584 ± 5 | 170 ± 1 |
-| T10 | 87 ± 4 | 21 ± 1 |
 | T11 | 1,650 ± 7 | 151 ± 1 |
-| T12 | 94 ± 5 | 21 ± 1 |
+| T12, and T10 among strangers | 48 ± 4 | 14 ± 1 |
 
 At a full table all the other seats play the same policy, so the trained network
 wins from five or four copies at once (100 bb).
@@ -122,8 +132,17 @@ wins from five or four copies at once (100 bb).
 | Policy | 6 players | 5 players | Heads-up |
 |---|---|---|---|
 | S55 | 1,005 ± 8 | 958 ± 9 | 584 ± 5 |
-| T10 | 48 ± 4 | 69 ± 6 | 87 ± 4 |
-| T12 | 41 ± 4 | – | 94 ± 5 |
+| T12, and T10 among strangers | 17 ± 3 | 33 ± 5 | 48 ± 4 |
+
+These trainees learn from single hands, played to the end. A second kind learns
+what each action is worth against all the hands that the policy may hold, and it
+may bet every size. It needs a policy that is a network. From the T12 before this
+one it won 157 bb/100 with two players, where the first kind had found 94 (100
+bb).
+
+| Policy | 2 players | 6 players |
+|---|---|---|
+| T12, and T10 among strangers | 50 ± 4 | 2 ± 6 |
 
 In a sit and go it is the share of the prizes that counts. Six players, turbo,
 and a fair share is 16.7 %.
@@ -131,16 +150,15 @@ and a fair share is 16.7 %.
 | Policy | Prizes won by the network trained against five of it |
 |---|---|
 | S55 | 59.1 % ± 0.2 |
-| T10 | 22.6 % ± 0.3 |
-| T12 | 22.0 % ± 0.3 |
+| T12, and T10 among strangers | 18.3 % ± 0.3 |
 
 **Other table sizes.** Sessions as above, with fewer players (bb/100).
 
 | Player | 6 players | 5 | 4 | 3 | 2 |
 |---|---|---|---|---|---|
 | S55 | +40.7 ± 5.0 | +43.7 ± 5.2 | +34.4 ± 4.7 | +26.3 ± 4.3 | +15.4 ± 3.3 |
-| T10 | +116.1 ± 5.7 | +121.0 ± 5.5 | +137.0 ± 5.9 | +154.0 ± 5.8 | +220.9 ± 7.6 |
-| T12 | +39.3 ± 4.2 | +31.3 ± 4.6 | +27.8 ± 4.4 | +29.6 ± 4.5 | +36.2 ± 4.4 |
+| T10 | +137.9 ± 6.1 | +146.6 ± 6.5 | +147.3 ± 6.3 | +160.0 ± 6.3 | +206.3 ± 7.6 |
+| T12 | +53.5 ± 4.1 | +57.7 ± 4.5 | +51.0 ± 4.3 | +57.8 ± 4.6 | +52.4 ± 4.3 |
 
 Sit and gos with fewer entrants. The top two are paid (intervals ± 0.4 points or
 less).
@@ -148,45 +166,46 @@ less).
 | Player | 6 players | 5 | 4 | 3 |
 |---|---|---|---|---|
 | S55 | 17.3 % | 20.7 % | 26.1 % | 34.4 % |
-| T10 | 35.1 % | 37.1 % | 40.2 % | 43.3 % |
-| T11 | 46.3 % | 49.0 % | 52.2 % | 55.4 % |
-| T12 | 20.6 % | 23.8 % | 28.8 % | 36.6 % |
+| T10 | 40.3 % | 42.9 % | 45.7 % | 49.2 % |
+| T11 | 46.6 % | 49.4 % | 52.6 % | 55.7 % |
+| T12 | 24.3 % | 27.9 % | 33.1 % | 40.4 % |
 | A fair share | 16.7 % | 20 % | 25 % | 33.3 % |
 
-**How far to follow the values.** T10 drops an action of T12's mix when it is
-worth clearly less than the best one. The size of "clearly", as a share of the
-pot plus what the best action wins, decides how beatable the result is
-(heads-up at 100 big blinds, in bb/100).
+**How far to follow the values.** Once T10 knows its opponents it drops an action
+of T12's mix when it is worth clearly less than the best one. The size of
+"clearly", as a share of the pot plus what the best action wins, shrinks as the
+records grow. It also decides how beatable the result is for someone who knows
+how T10 plays (heads-up at 100 big blinds, in bb/100).
 
 | How much worse an action of the mix may be | Loses at least |
 |---|---|
-| None: always the best action | 655 ± 5 |
-| One tenth | 114 ± 4 |
-| Three tenths, which is T10 among strangers | 87 ± 4 |
-| T12's mix as it is | 94 ± 5 |
+| None: always the best action | 1,017 ± 5 |
+| Seven hundredths, which is T10 after very many hands | 211 ± 4 |
+| One seventh, which is T10 after 25 hands | 114 ± 3 |
+| No limit: T12's mix, which is T10 among strangers | 48 ± 4 |
 
 **Whether T10's values are true.** At a table of T12, T10 names the action it
 values most and T12 plays that hand on.
 
 | T10 says its best action wins | Decisions | It said, on average | The action won |
 |---|---|---|---|
-| 0 to 0.5 bb | 104,407 | 0.19 | 0.13 ± 0.08 |
-| 0.5 to 2 bb | 56,422 | 1.07 | 0.76 ± 0.14 |
-| 2 to 5 bb | 33,128 | 3.24 | 2.80 ± 0.23 |
-| 5 to 10 bb | 15,487 | 6.98 | 6.64 ± 0.44 |
-| 10 to 20 bb | 9,464 | 14.28 | 12.62 ± 0.75 |
-| 20 to 200 bb | 9,830 | 45.36 | 42.70 ± 1.18 |
+| 0 to 0.5 bb | 291,003 | 0.20 | 0.10 ± 0.05 |
+| 0.5 to 2 bb | 216,313 | 1.12 | 0.97 ± 0.07 |
+| 2 to 5 bb | 124,315 | 3.16 | 2.98 ± 0.11 |
+| 5 to 10 bb | 53,653 | 6.97 | 6.38 ± 0.22 |
+| 10 to 20 bb | 30,189 | 14.06 | 13.07 ± 0.39 |
+| 20 to 200 bb | 24,145 | 41.40 | 39.00 ± 0.68 |
 
 **Opening ranges.** Shares of all hands at 100 big blinds, six-max, when
 everyone in front has folded.
 
 | Seat | T10 raises / calls | T12 raises / calls | Published solver chart, raises |
 |---|---|---|---|
-| UTG | 14 / 0 % | 14 / 0 % | 17 % |
-| HJ | 19 / 0 % | 19 / 0 % | 23 % |
-| CO | 23 / 0 % | 23 / 0 % | 28 % |
-| BTN | 36 / 0 % | 36 / 0 % | 43 % |
-| SB | 20 / 43 % | 20 / 43 % |  |
+| UTG | 18 / 0 % | 18 / 0 % | 17 % |
+| HJ | 22 / 0 % | 22 / 0 % | 23 % |
+| CO | 30 / 0 % | 30 / 0 % | 28 % |
+| BTN | 45 / 0 % | 45 / 0 % | 43 % |
+| SB | 21 / 37 % | 21 / 37 % |  |
 
 ## Next to Pluribus and the professionals
 
@@ -204,38 +223,40 @@ python -m pokerlab.pluribus S55 T10 T11 T12 --workers 2 --output my_run.json
 
 | Fold / call / raise in % | Professionals | Pluribus | S55 | T10 | T12 |
 |---|---|---|---|---|---|
-| All 91,356 decisions | 53 / 27 / 20 | 53 / 27 / 21 | 50 / 24 / 26 | 54 / 28 / 18 | 54 / 27 / 19 |
-| Before the flop | 71 / 11 / 18 | 72 / 11 / 18 | 67 / 8 / 24 | 74 / 12 / 14 | 74 / 12 / 14 |
-| First seat to act | 82 / 0 / 18 | 82 / 0 / 18 | 63 / 0 / 37 | 86 / 0 / 14 | 86 / 0 / 14 |
-| Button, everybody folded | 57 / 0 / 43 | 58 / 0 / 42 | 53 / 0 / 47 | 65 / 0 / 35 | 65 / 0 / 35 |
-| Big blind, facing a raise | 44 / 48 / 8 | 50 / 41 / 8 | 77 / 16 / 7 | 54 / 40 / 5 | 54 / 40 / 5 |
-| After the flop | 14 / 60 / 25 | 13 / 60 / 27 | 14 / 58 / 29 | 12 / 60 / 28 | 12 / 60 / 28 |
-| Flop, facing a bet | 47 / 44 / 9 | 45 / 45 / 10 | 53 / 36 / 10 | 41 / 43 / 17 | 40 / 43 / 18 |
-| Turn, facing a bet | 52 / 42 / 5 | 49 / 45 / 6 | 53 / 31 / 15 | 45 / 39 / 16 | 44 / 39 / 17 |
-| River, facing a bet | 61 / 31 / 8 | 52 / 36 / 12 | 37 / 44 / 19 | 49 / 41 / 11 | 48 / 41 / 11 |
+| All 91,356 decisions | 53 / 27 / 20 | 53 / 27 / 21 | 50 / 24 / 26 | 52 / 29 / 19 | 52 / 29 / 19 |
+| Before the flop | 71 / 11 / 18 | 72 / 11 / 18 | 67 / 8 / 24 | 71 / 12 / 17 | 71 / 12 / 17 |
+| First seat to act | 82 / 0 / 18 | 82 / 0 / 18 | 63 / 0 / 37 | 83 / 0 / 17 | 83 / 0 / 17 |
+| Button, everybody folded | 57 / 0 / 43 | 58 / 0 / 42 | 53 / 0 / 47 | 56 / 0 / 44 | 56 / 0 / 44 |
+| Big blind, facing a raise | 44 / 48 / 8 | 50 / 41 / 8 | 77 / 16 / 7 | 47 / 45 / 7 | 47 / 45 / 7 |
+| After the flop | 14 / 60 / 25 | 13 / 60 / 27 | 14 / 58 / 29 | 14 / 62 / 24 | 14 / 62 / 24 |
+| Flop, facing a bet | 47 / 44 / 9 | 45 / 45 / 10 | 53 / 36 / 10 | 45 / 45 / 10 | 45 / 45 / 10 |
+| Turn, facing a bet | 52 / 42 / 5 | 49 / 45 / 6 | 53 / 31 / 15 | 51 / 35 / 13 | 51 / 35 / 13 |
+| River, facing a bet | 61 / 31 / 8 | 52 / 36 / 12 | 37 / 44 / 19 | 56 / 33 / 11 | 56 / 33 / 11 |
 
 How often each policy would have done the same as the player, or in how many of
 a hundred tries when it mixes:
 
 | The same choice as the player | S55 | T10 | T11 | T12 |
 |---|---|---|---|---|
-| All 91,356 decisions | 72 % | 76 % | 24 % | 76 % |
-| Before the flop | 75 % | 81 % | 11 % | 81 % |
-| First seat to act | 77 % | 90 % | 0 % | 90 % |
-| Button, everybody folded | 81 % | 78 % | 0 % | 78 % |
-| Big blind, facing a raise | 61 % | 64 % | 8 % | 64 % |
-| After the flop | 66 % | 66 % | 51 % | 65 % |
-| Flop, facing a bet | 67 % | 63 % | 38 % | 62 % |
-| Turn, facing a bet | 63 % | 65 % | 47 % | 64 % |
-| River, facing a bet | 59 % | 67 % | 63 % | 67 % |
+| All 91,356 decisions | 72 % | 81 % | 24 % | 81 % |
+| Before the flop | 75 % | 86 % | 11 % | 86 % |
+| First seat to act | 77 % | 94 % | 0 % | 94 % |
+| Button, everybody folded | 81 % | 89 % | 0 % | 89 % |
+| Big blind, facing a raise | 61 % | 76 % | 8 % | 76 % |
+| After the flop | 66 % | 72 % | 51 % | 72 % |
+| Flop, facing a bet | 67 % | 75 % | 38 % | 75 % |
+| Turn, facing a bet | 63 % | 73 % | 47 % | 73 % |
+| River, facing a bet | 59 % | 72 % | 63 % | 72 % |
 
 Agreement does not measure strength. Two strong players with the same cards
 often choose differently, because both of them mix. How often each action is
-taken says more, and this is how the habit of the T10 before this one was found.
-It called 17 % of the bets on the flop where the professionals called 44 %, and
-raised 28 % where they raised 9 %. After its new training it calls as often as
-they do. It still raises more than they do against a bet on the flop and on the
-turn, and it folds more in the big blind.
+taken says more, and this is how the habits of earlier versions were found. The
+first T10 called 17 % of the bets on the flop where the professionals called
+44 %, and raised 28 % where they raised 9 %. The second called as often as they
+do, but it raised 17 %, and it folded 54 % of its big blinds to a raise where they
+folded 44 %. This one plays both spots much like they do. It still raises more
+bets on the turn, 13 % where they raised 5 %, and when it opens from the small
+blind it calls more often and raises less.
 
 ## Reading
 
@@ -259,18 +280,18 @@ turn, and it folds more in the big blind.
   for S55.
 - **T10 coaches in the Agent Lab because of how it plays, not because it wins
   most from these bots.** Among strangers it wins from them about what S55 does,
-  and less than T05 and T07. But a network trained against it wins 87 bb/100
-  heads-up, and 584 from S55. With a record of its opponents it goes from +43 to
-  +116 bb/100 in a session, and from 21 % to 35 % of the prize pool.
+  and less than T05 and T07. But a network trained against it there wins 48
+  bb/100 with two players, and 584 from S55. With a record of its opponents it goes
+  from +54 to +138 bb/100 in a session, and from 24 % to 40 % of
+  the prize pool. Against T12 a record is worth 4 ± 2 bb/100 with six players.
 - **T11 shows how beatable these bots are, and is the easiest to beat itself.**
   They fold too much, above all to big bets. T11 learned to use that and nothing
-  else. It loses 270 bb/100 to five T12 in the first fifty hands, and 1,650
-  heads-up to a network trained against it.
-- **T12 mixes like a balanced player and is as hard to beat as T10.** Before its
-  second training a network won 480 bb/100 from it heads-up. Now that is 94, and
-  T10's values change little against strangers. They pay off against players T10
-  has a record of. Heads-up a perfect player would lose nothing, so both still
-  have holes.
+  else. It loses 172 bb/100 to five T12, and 1,650 with two players to a network
+  trained against it.
+- **T12 mixes like a balanced player and is hard to beat.** A trained network won
+  480 bb/100 from the first version with two players and 94 from the second. Now it
+  wins 48, and 17 instead of 41 with six players. A perfect player would lose
+  nothing with two, so there are still holes.
 - **T03 loses heavily at 100 bb six-max.** The baseline opponents bluff rarely,
   and defending at the minimum defence frequency pays off their value bets.
   That is the known weakness of MDF against under-bluffing opponents. It is

@@ -5,11 +5,10 @@ actions, the way a balanced player does.
 
 T10 adds a network that says what every action is worth (valuenet/train.py).
 It was fitted to millions of simulated decisions in which each legal action
-was played out with the same cards. T10 follows T12's mix and leaves out the
-actions that are worth clearly less than the best one, so it departs from the
-balanced player only where the values give a reason. They assume balanced
-opponents until their record in earlier hands (`Observation.reads`) says
-otherwise.
+was played out. Among strangers T10 plays T12's mix. The more hands it has seen
+of its opponents (`Observation.reads`), the sooner it leaves out actions that are
+worth less than the best one. The values assume balanced opponents until their
+record says otherwise.
 
 T11 is a network of the same kind that only met heuristic bots like the ones
 in this lab. It takes the action it values most, wins more from them and is
@@ -28,6 +27,8 @@ from . import Policy, register
 CASH, TOURNAMENT = 'weights.npz', 'tournament.npz'
 EXPLOITER, EXPLOITER_PRIZES = 'exploiter.npz', 'exploiter_prizes.npz'
 BALANCED, BALANCED_PRIZES = 'balanced.npz', 'balanced_prizes.npz'
+CLOSE, ERROR = .2, .1  # shares of the pot plus the best value: closer actions are called close, and closer still they
+                       # are within the network's error
 
 
 def usable(o):
@@ -132,13 +133,12 @@ def action_loss(o, action, amount=0, soft=False):
     It is zero for anything the policy does at least one time in ten, and for differences within the network's
     error. In a tournament the prize share is converted at the average value of a chip.
     """
-    from ..valuenet.net import room
     if not usable(o):
         return None
     rows = choices(o, soft)
     best, unit_name = max(r['value'] for r in rows), rows[0]['unit']
     lost = best - value_of(o, action_values(o, soft, True), action, amount)
-    if share_of(rows, action, amount) >= .1 or lost <= room(best, _scale(o, unit_name)[0], 1.):
+    if share_of(rows, action, amount) >= .1 or lost <= ERROR * (_scale(o, unit_name)[0] + max(best, 0)):
         return 0.
     return float(lost * (sum(o.stacks) + o.pot) / o.big_blind if unit_name == 'prize' else lost)
 
@@ -226,9 +226,11 @@ class ValueNetwork(Policy):
         if not usable(o):
             return self.defer(o, draw, 'stacks_unknown')
         rows = choices(o, self.soft)
-        prizes = rows[0]['unit'] == 'prize'
+        prizes, best = rows[0]['unit'] == 'prize', max(r['value'] for r in rows)
+        slack = CLOSE * (_scale(o, rows[0]['unit'])[0] + max(best, 0))
         self.details = {'policy_path': 'value_network_prizes' if prizes else 'value_network', 'values': rows,
                         'distribution': [r for r in rows if r['probability'] > 0],
+                        'close': all(best - r['value'] <= slack for r in rows if r['probability'] >= .1),
                         'scope': 'What each action wins on average if the hand is then played '
                                  + ('to outplay weak opponents' if self.soft else 'on soundly')}
         return _pick(rows, draw)

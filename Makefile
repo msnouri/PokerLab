@@ -19,7 +19,8 @@ ranges:
 tune:
 	cd poker_lab && python3 -m pokerlab.tuning --base S55 --ranges --field mixed --workers 4
 network:
-	cd poker_lab && python3 -m pokerlab.valuenet.selfplay
+	cd poker_lab && for seed in 11 12 13 14; do python3 -m pokerlab.valuenet.selfplay --seed $$seed --know 0 --out run$$seed.npz || exit 1; done
+	cd poker_lab && python3 -m pokerlab.valuenet.selfplay --join run11.npz run12.npz run13.npz run14.npz
 	cd poker_lab && python3 -m pokerlab.valuenet.train
 	cd poker_lab && python3 -m pokerlab.valuenet.train --exploit
 	cd poker_lab && python3 -m pokerlab.valuenet.selfplay --prizes

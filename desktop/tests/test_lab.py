@@ -123,7 +123,8 @@ class LabModelTests(unittest.TestCase):
             self.assertIn('fold', {r['kind'] for r in rows})
             self.assertLessEqual(len(rows), 5)
             self.assertRegex(result['reasons'][0], r'^((Raising|Calling|Folding|Checking) (is worth .* more than \w+|looks .* '
-                                                   r'better, too close to matter here)|A close decision, so it mixes)\.$')
+                                                   r'better, (too close to matter here|but it keeps to the balanced mix until it '
+                                                   r'knows the players))|A close decision, so it mixes|The balanced mix .* of the time)\.$')
             matrix = coach.matrix(data, sid)
             mine = next(c for row in matrix['cells'] for c in row if c['hand'] == explain(data)['hand'])
             for kind in ('raise', 'call', 'fold'):
@@ -136,6 +137,9 @@ class LabModelTests(unittest.TestCase):
             'distribution': [{'action': 'call', 'raise_to': None, 'probability': 1.}],
             'values': [{'action': a, 'raise_to': None, 'value': v, 'unit': 'prize'} for a, v in (('fold', 0.), ('call', -.004))]}
         self.assertEqual(reasons(explain(data), call)[0], 'Folding looks 0.40% better, too close to matter here.')
+        call['policy_details']['close'] = False
+        self.assertEqual(reasons(explain(data), call)[0],
+                         'Folding looks 0.40% better, but it keeps to the balanced mix until it knows the players.')
         call['policy_details']['values'][1]['value'] = .021
         self.assertEqual(reasons(explain(data), call)[0], 'Calling is worth +2.1% more than folding.')
         self.assertEqual(value_rows(data, coach.advise(data, 'S55')), [])

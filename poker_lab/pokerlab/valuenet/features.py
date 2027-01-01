@@ -112,7 +112,7 @@ def strength(hole, board):
         return now, beat, now, 0., 0.
     known = {*hole, *board}
     deck = np.array([_INDEX[c] for c in CARD_TEXT if c not in known])
-    rng, n = np.random.default_rng(stable_seed(hole, board, 1)), len(deck)
+    rng = np.random.default_rng(stable_seed(hole, board, 1))
     if len(board) == 4:
         runs = deck[:, None]
     else:  # every card comes on the turn and on the river equally often
@@ -247,7 +247,9 @@ def features(o, soft=False):
     top = max(bets)
     rivals = [j for j in range(n) if j != i and j not in folded]
     need = {j: stacks[j] > 0 and (bets[j] < top or j not in h['last']) for j in rivals}
-    mine = o.stack + o.bet
+    # Chips that nobody else can match are out of play, so the biggest stack counts only as much as the next one.
+    second = sorted(stacks[j] + bets[j] for j in rivals + [i])[-2]
+    in_play = [min(s, max(0, second - b)) for s, b in zip(stacks, bets)]
     behind = effective(o, folded)
 
     x[st] = 1
@@ -262,10 +264,10 @@ def features(o, soft=False):
     x[21] = not any(j > i for j in rivals)
     x[22], x[23] = _lg(pot / bb, 5), _lg(call / bb, 5)
     x[24] = call / (pot + call)
-    x[25], x[26] = _lg(o.stack / bb, 5.5), _lg(behind / bb, 5.5)
+    x[25], x[26] = _lg(in_play[i] / bb, 5.5), _lg(behind / bb, 5.5)
     x[27] = _lg(behind / (pot + call), 3)
-    x[28] = call / o.stack
-    x[29] = min(2., 10 * bb / mine)
+    x[28] = call / max(1, in_play[i])
+    x[29] = min(2., 10 * bb / (in_play[i] + o.bet))
     x[30 + min(3, h['raises'][st])] = 1
     x[34 + min(3, h['raises'][0])] = 1
     x[38], x[39] = h['pre_r'][i] / 2, h['pre_c'][i] / 2
@@ -290,7 +292,7 @@ def features(o, soft=False):
         p = 50 + (k - 1) * OPP
         last = h['last'].get(j, 0)
         reads = read_features(o.reads[j] if o.reads else None)
-        x[p:p + 14] = (1, stacks[j] == 0, need[j], j > i, _lg(stacks[j] / bb, 5.5), bets[j] / pot,
+        x[p:p + 14] = (1, stacks[j] == 0, need[j], j > i, _lg(in_play[j] / bb, 5.5), bets[j] / pot,
                        h['pre_r'][j] / 2, h['pre_c'][j] / 2, h['post_r'][j] / 2, h['post_c'][j] / 2,
                        last == 3, last == 2, last == 1, h['last_aggr'] == j)
         x[p + 14:p + 22] = reads
